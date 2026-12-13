@@ -44,7 +44,7 @@ function drawQ(){
  const tag=miss?`<span class="pill" style="background:color-mix(in srgb,var(--bad) 14%,var(--bg));color:var(--bad)">다시 · ${miss}번 틀림</span>`:`<span class="pill">${o.ci!=null&&CH[o.ci]?CH[o.ci].lv+' · '+TY[o.t]:esc(it.tag||'')}</span>`;
  if(it.k==='intro'){
   shell(`<div class="nvh"><span class="nvi">${I.book}</span>새로운 어휘</div>
-  <div class="nvc"><div class="nvw">${spkBtn(disp(o))}<div><div class="w">${dispH(o)}</div><div class="k">${esc(o.ko)}</div></div></div><div class="nvd"></div><p>${esc(koExp(o))}</p><div class="mu sm">[${esc(hangul(disp(o)))}] · ${esc(o.en)}</div><div class="nvex"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1"><b>${esc(o.ex)}</b><div class="mu sm">${esc(o.exk)}</div></div>${spkBtn(o.ex)}</div></div></div>`,`<button class="btn big" data-act="introok" id="nextb">계속하기</button>`);
+  <div class="nvc"><div class="nvw">${spkBtn(disp(o))}<div><div class="w">${dispH(o)}</div><div class="k">${esc(o.ko)}</div></div></div><div class="nvd"></div><p>${esc(koExp(o))}</p><div class="mu sm">[${esc(hangul(disp(o)))}] · ${esc(o.en)}</div>${STT_OK?`<div class="imic"><button class="mic-sm" data-act="intmic" id="intmic" aria-label="단어 말하기">${I.mic}</button><div><b class="sm" id="intst">눌러서 단어를 말해 보세요</b><div class="heard" id="heard" hidden></div></div></div>`:''}<div class="nvex"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1"><b>${esc(o.ex)}</b><div class="mu sm">${esc(o.exk)}</div></div>${spkBtn(o.ex)}</div></div></div>`,`<button class="btn big" data-act="introok" id="nextb">계속하기</button>`);
   say(disp(o));return;
  }
  if(it.k==='aintro'){const x=it.x;
@@ -313,7 +313,7 @@ ACT.sclose=()=>{if(SE&&SE.kind!=='lt'&&SE.ans>0&&SE.i<SE.q.length&&!SE.meta.L){c
 ACT.pick=b=>{if(!SE||SE.locked)return;answer(b.dataset.id===SE.cur.o.id,'wrong',b.dataset.id)};
 ACT.artp=b=>{if(!SE||SE.locked)return;const ok=SE.cur.o.a===b.dataset.a;b.classList.add(ok?'ok':'no');answer(ok,'wrong')};
 ACT.next=()=>{if(SE){SE.i++;drawQ()}};
-ACT.introok=()=>{if(SE){SE.i++;drawQ()}};
+ACT.introok=()=>{if(SE){stopRec();SE.i++;drawQ()}};
 ACT.uml=b=>{const i=$('#tin');if(i){i.value+=b.dataset.c;i.focus()}};
 ACT.hint=()=>{const it=SE.cur;it.rev=Math.min((it.rev||1)+1,it.o.c.length-1);$('#gap').textContent=it.o.c.slice(0,it.rev)+'_'.repeat(it.o.c.length-it.rev)};
 ACT.chip=b=>{const it=SE.cur;it.built.push(+b.dataset.j);b.classList.add('used');drawBuilt()};
@@ -340,6 +340,18 @@ ACT.repmic=b=>{
  REC=listen({onPart:t=>{h.textContent=t},onEnd:t=>{REC=null;b.classList.remove('on');if(!t){st.textContent='잘 안 들렸어요. 다시 눌러 말해 보세요';h.hidden=true;return}repGrade(t)},onErr:m=>{st.textContent=m}});
  if(!REC){b.classList.remove('on');st.textContent='음성 인식을 시작할 수 없어요'}
 };
+ACT.intmic=b=>{
+ if(REC){REC.stop();return}
+ const it=SE&&SE.cur;if(!it||it.k!=='intro'||it.done)return;const o=it.o,h=$('#heard'),st=$('#intst');
+ h.hidden=false;h.textContent='…';b.classList.add('on');st.textContent='듣고 있어요…';
+ REC=listen({onPart:t=>{h.textContent=t},onEnd:t=>{REC=null;b.classList.remove('on');if(!t){st.textContent='잘 안 들렸어요. 다시 눌러 말해 보세요';h.hidden=true;return}
+  const a=matchScore(o.w,t),f=matchScore(disp(o),t),ok=a.pct>=70||f.pct>=70;it.tries=(it.tries||0)+1;SE.spoken+=a.words;
+  h.innerHTML=heardHTML(disp(o),f.marks)+`<div class="xs mu" style="margin-top:4px">들린 말: ${esc(t)}</div>`;chime(ok);
+  if(ok){it.done=true;st.innerHTML='<span style="color:var(--ok)">✓ 좋아요!</span>';setTimeout(()=>{if(SE&&SE.cur===it){SE.i++;drawQ()}},1000)}
+  else{st.textContent=it.tries>=2?'괜찮아요! 다시 들어 보고 말하거나 계속하기를 눌러요':'조금 달라요. 다시 눌러 말해 보세요';if(it.tries>=2)say(disp(o))}
+ },onErr:m=>{st.textContent=m;b.classList.remove('on')}});
+ if(!REC){b.classList.remove('on');st.textContent='음성 인식을 시작할 수 없어요'}
+};
 ACT.repchk=()=>{const v=($('#repin').value||'').trim();if(v)repGrade(v)};
 function repGrade(said){
  const it=SE.cur;const m=matchScore(it.o.de,said);it.tries=(it.tries||0)+1;
@@ -347,8 +359,10 @@ function repGrade(said){
  const h=$('#heard');h.hidden=false;h.innerHTML=heardHTML(it.o.de,m.marks)+`<div class="xs mu" style="margin-top:6px">들린 문장: ${esc(said)}</div>`;
  const ok=m.pct>=70;
  $('#fb').innerHTML=`<div class="fb ${ok?'ok':'no'}"><h3>${ok?(m.pct>=95?'완벽해요! 발음이 훌륭해요':'좋아요! 잘 말했어요'):'조금만 더! 빨간 단어를 다시 말해 보세요'}</h3><div class="score">일치율 ${m.pct}%</div></div>`;
- if(ok){if(it.tries===1)SE.first.add(it.o.id);SE.good++;SE.seen.add(it.o.id);SE.ans++;SE.locked=true;setFoot();if(S.set.auto&&m.pct>=95)setTimeout(()=>{if(SE&&SE.cur===it){SE.i++;drawQ()}},1400)}
- else if(it.tries>=3){SE.seen.add(it.o.id);SE.ans++;SE.locked=true;setFoot()}
+ chime(ok);{const st=$('#repst');if(st)st.textContent=ok?'✓ 다음으로 넘어가요':''}
+ if(ok){if(it.tries===1)SE.first.add(it.o.id);SE.good++;SE.seen.add(it.o.id);SE.ans++;SE.locked=true;setFoot();setTimeout(()=>{if(SE&&SE.cur===it){SE.i++;drawQ()}},1100)}
+ else if(it.tries>=3){SE.seen.add(it.o.id);SE.ans++;SE.locked=true;setFoot();setTimeout(()=>{if(SE&&SE.cur===it)say(it.o.de)},500)}
+ else{const st=$('#repst');if(st)st.textContent='마이크를 다시 눌러 말해 보세요 ('+it.tries+'/3)'}
 }
 ACT.repskip=()=>{if(!SE)return;stopRec();SE.seen.add(SE.cur.o.id);SE.i++;drawQ()};
 

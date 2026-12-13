@@ -287,24 +287,43 @@ function pickVoice(){
  return VOICES.find(v=>/de-DE/i.test(v.lang))||VOICES[0]||null;
 }
 const cleanTTS=t=>String(t).replace(/[*_#>`~]/g,'').replace(/\p{Extended_Pictographic}/gu,'').replace(/\s+/g,' ').trim();
+/* iOS: '재생' 오디오 세션이면 무음 모드에서도 소리가 나요 */
+function audioPlay(){try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}}
+function audioRec(){try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}}
 function say(t,opt){
  opt=opt||{};
  return new Promise(res=>{
   if(!t||!('speechSynthesis' in window)){res();return}
   try{
+   audioPlay();
    const u=new SpeechSynthesisUtterance(cleanTTS(t));u.lang='de-DE';u.rate=opt.rate||S.set.rate||.95;const v=pickVoice();if(v)u.voice=v;
    let done=false;const fin=()=>{if(!done){done=true;clearTimeout(g);res()}};
    const g=setTimeout(fin,Math.max(4000,cleanTTS(t).length*110));
    u.onend=fin;u.onerror=fin;
-   if(!opt.queue)speechSynthesis.cancel();
-   speechSynthesis.speak(u);
+   const busy=speechSynthesis.speaking||speechSynthesis.pending;
+   if(busy&&!opt.queue){speechSynthesis.cancel();setTimeout(()=>{try{speechSynthesis.resume();speechSynthesis.speak(u)}catch(e){fin()}},80)}
+   else{try{speechSynthesis.resume()}catch(e){}speechSynthesis.speak(u)}
   }catch(e){res()}
  });
 }
 function speak(t){if(S.set.voice)say(t)}
 function speakNow(t){say(t)}
-let ttsUnlocked=false;
-document.addEventListener('pointerdown',()=>{if(ttsUnlocked||!('speechSynthesis' in window))return;ttsUnlocked=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}},{capture:true});
+/* 효과음: 띠링(정답) / 뚜둥(오답) — 파일 없이 Web Audio로 만들어요 */
+let ACX=null;
+function acx(){try{if(!ACX){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ACX=new C()}if(ACX.state==='suspended')ACX.resume();return ACX}catch(e){return null}}
+document.addEventListener('pointerdown',()=>{audioPlay();acx()},{capture:true});
+function chime(ok){
+ const c=acx();if(!c)return;audioPlay();
+ const t0=c.currentTime+.02;
+ const notes=ok?[[1318.5,0,.5],[1975.5,.11,.75]]:[[311,0,.16],[233,.15,.32]];
+ for(const [f,d,len] of notes){
+  const o=c.createOscillator(),g=c.createGain();o.type=ok?'sine':'triangle';o.frequency.value=f;
+  g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(ok?.28:.22,t0+d+.012);g.gain.exponentialRampToValueAtTime(.0008,t0+d+len);
+  o.connect(g);g.connect(c.destination);o.start(t0+d);o.stop(t0+d+len+.05);
+  if(ok){const o2=c.createOscillator(),g2=c.createGain();o2.type='sine';o2.frequency.value=f*2;g2.gain.setValueAtTime(0,t0+d);g2.gain.linearRampToValueAtTime(.06,t0+d+.012);g2.gain.exponentialRampToValueAtTime(.0008,t0+d+len*.6);o2.connect(g2);g2.connect(c.destination);o2.start(t0+d);o2.stop(t0+d+len)}
+ }
+ try{navigator.vibrate&&navigator.vibrate(ok?30:[40,60,40])}catch(e){}
+}
 
 /* ---------- speech: STT (Safari/Chrome SpeechRecognition) ---------- */
 const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -318,6 +337,7 @@ function listen(h){
  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){STT_OK=false;h.onErr&&h.onErr(e.error==='not-allowed'?'마이크 권한이 꺼져 있어요. 설정에서 마이크를 허용해 주세요.':'이 환경에서는 음성 인식을 쓸 수 없어요. 키보드의 🎤 받아쓰기를 이용해 주세요.')}else if(e.error!=='no-speech'&&e.error!=='aborted'){h.onErr&&h.onErr('음성 인식 오류: '+e.error)}};
  r.onend=()=>{if(ended)return;ended=true;h.onEnd&&h.onEnd(fin.trim())};
  try{speechSynthesis.cancel()}catch(e){}
+ audioRec();
  try{r.start()}catch(e){return null}
  return r;
 }
