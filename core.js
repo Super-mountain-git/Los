@@ -341,8 +341,9 @@ function pickVoice(){
 }
 const cleanTTS=t=>String(t).replace(/[*_#>`~]/g,'').replace(/\p{Extended_Pictographic}/gu,'').replace(/\s+/g,' ').trim();
 /* iOS: '재생' 오디오 세션이면 무음 모드에서도 소리가 나요 */
-function audioPlay(){try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}}
-function audioRec(){try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}}
+/* 오디오 모드는 처음 한 번만 정하고 바꾸지 않아요 — 모드를 바꿀 때마다 아이폰 볼륨 표시가 떠요 */
+let AUD_SET=false;
+function audioPlay(){if(AUD_SET)return;AUD_SET=true;try{if(navigator.audioSession&&navigator.audioSession.type==='auto')navigator.audioSession.type='playback'}catch(e){}}
 function say(t,opt){
  opt=opt||{};
  return new Promise(res=>{
@@ -390,7 +391,6 @@ function listen(h){
  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){STT_OK=false;h.onErr&&h.onErr(e.error==='not-allowed'?'마이크 권한이 꺼져 있어요. 설정에서 마이크를 허용해 주세요.':'이 환경에서는 음성 인식을 쓸 수 없어요. 키보드의 🎤 받아쓰기를 이용해 주세요.')}else if(e.error!=='no-speech'&&e.error!=='aborted'){h.onErr&&h.onErr('음성 인식 오류: '+e.error)}};
  r.onend=()=>{if(ended)return;ended=true;h.onEnd&&h.onEnd(fin.trim())};
  try{speechSynthesis.cancel()}catch(e){}
- audioRec();
  try{r.start()}catch(e){return null}
  return r;
 }
