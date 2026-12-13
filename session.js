@@ -49,7 +49,7 @@ function drawQ(){
  }
  if(it.k==='aintro'){const x=it.x;
   shell(`<div class="nvh"><span class="nvi" style="font-weight:900;font-size:18px">Aa</span>새로운 글자</div>
-  <div class="nvc"><div class="alhero"><b>${esc(x[0])}</b>${x[1]?spkBtn(x[1]):''}</div><div class="alname">[${esc(x[2])}]</div><div class="nvd"></div><p>${esc(x[5])}</p><div class="nvex"><div class="row" style="flex-wrap:nowrap;align-items:center"><div style="flex:1"><b style="font-size:20px">${esc(x[3])}</b><div class="mu sm">${esc(x[4])} · [${esc(hangul(x[3]))}]</div></div>${spkBtn(x[3])}</div></div></div>`,`<button class="btn big" data-act="introok" id="nextb">계속하기</button>`);
+  <div class="nvc"><div class="alhero"><b>${esc(x[0])}</b>${x[1]?spkBtn(x[1]):''}</div><div class="alname">[${esc(x[2])}]</div><div class="nvd"></div><p>${esc(x[5])}</p>${STT_OK?`<div class="imic"><button class="mic-sm" data-act="intmic" id="intmic" aria-label="말하기">${I.mic}</button><div><b class="sm" id="intst">눌러서 예시 단어 “${esc(x[3])}”를 말해 보세요</b><div class="heard" id="heard" hidden></div></div></div>`:''}<div class="nvex"><div class="row" style="flex-wrap:nowrap;align-items:center"><div style="flex:1"><b style="font-size:20px">${esc(x[3])}</b><div class="mu sm">${esc(x[4])} · [${esc(hangul(x[3]))}]</div></div>${spkBtn(x[3])}</div></div></div>`,`<button class="btn big" data-act="introok" id="nextb">계속하기</button>`);
   say(x[1]||x[3]).then(()=>{if(x[1]&&SE&&SE.cur===it)say(x[3],{queue:1})});return}
  if(it.k==='aspell'){
   shell(`<div class="fbt">스펠링 듣고 쓰기</div><div class="fbc" style="padding-bottom:24px"><div class="lsn"><button class="lbig" data-act="asplay" aria-label="다시 듣기">${I.spk}</button><button class="chip" data-act="asslow">🐢 천천히</button></div><div class="fbk" style="text-align:center">철자를 듣고 단어를 써 보세요 (대소문자는 상관없어요)</div></div>
@@ -342,16 +342,18 @@ ACT.repmic=b=>{
 };
 ACT.intmic=b=>{
  if(REC){REC.stop();return}
- const it=SE&&SE.cur;if(!it||it.k!=='intro'||it.done)return;const o=it.o,h=$('#heard'),st=$('#intst');
+ const it=SE&&SE.cur;if(!it||(it.k!=='intro'&&it.k!=='aintro')||it.done)return;const al=it.k==='aintro',o=al?{w:it.x[3]}:it.o,full=al?it.x[3]:disp(o),h=$('#heard'),st=$('#intst');
  h.hidden=false;h.textContent='…';b.classList.add('on');st.textContent='듣고 있어요…';
  REC=listen({onPart:t=>{h.textContent=t},onEnd:t=>{REC=null;b.classList.remove('on');if(!t){st.textContent='잘 안 들렸어요. 다시 눌러 말해 보세요';h.hidden=true;return}
-  const a=matchScore(o.w,t),f=matchScore(disp(o),t),ok=a.pct>=70||f.pct>=70;it.tries=(it.tries||0)+1;SE.spoken+=a.words;
-  h.innerHTML=heardHTML(disp(o),f.marks)+`<div class="xs mu" style="margin-top:4px">들린 말: ${esc(t)}</div>`;chime(ok);
+  const a=matchScore(o.w,t),f=matchScore(full,t),ok=a.pct>=70||f.pct>=70||(al&&letterHit(it.x,t));it.tries=(it.tries||0)+1;SE.spoken+=a.words;
+  h.innerHTML=(ok&&al&&f.pct<70&&a.pct<70?`<span class="hit">${esc(it.x[0])}</span>`:heardHTML(full,f.marks))+`<div class="xs mu" style="margin-top:4px">들린 말: ${esc(t)}</div>`;chime(ok);
   if(ok){it.done=true;st.innerHTML='<span style="color:var(--ok)">✓ 좋아요!</span>';setTimeout(()=>{if(SE&&SE.cur===it){SE.i++;drawQ()}},1000)}
-  else{st.textContent=it.tries>=2?'괜찮아요! 다시 들어 보고 말하거나 계속하기를 눌러요':'조금 달라요. 다시 눌러 말해 보세요';if(it.tries>=2)say(disp(o))}
+  else{st.textContent=it.tries>=2?'괜찮아요! 다시 들어 보고 말하거나 계속하기를 눌러요':'조금 달라요. 다시 눌러 말해 보세요';if(it.tries>=2)say(full)}
  },onErr:m=>{st.textContent=m;b.classList.remove('on')}});
  if(!REC){b.classList.remove('on');st.textContent='음성 인식을 시작할 수 없어요'}
 };
+const LNAME={a:'a',b:'be',c:'ce tse tze',d:'de',e:'e',f:'ef eff',g:'ge',h:'ha',i:'i',j:'jot',k:'ka',l:'el ell',m:'em',n:'en',o:'o',p:'pe',q:'ku',r:'er',s:'es',t:'te',u:'u',v:'fau',w:'we',x:'ix',y:'ypsilon',z:'zet',ae:'ae',oe:'oe',ue:'ue',ss:'eszett'};
+function letterHit(x,said){const L=norm(x[0]);if(!L||L.length>2)return false;const ws=norm(said).split(' ');return ws.length<=3&&ws.some(w=>w===L||(LNAME[L]||'').split(' ').includes(w))}
 ACT.repchk=()=>{const v=($('#repin').value||'').trim();if(v)repGrade(v)};
 function repGrade(said){
  const it=SE.cur;const m=matchScore(it.o.de,said);it.tries=(it.tries||0)+1;
