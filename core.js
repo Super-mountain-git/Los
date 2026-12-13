@@ -209,13 +209,26 @@ async function rawApi(action,data,opt){
  if(!j.ok)throw new Error(j.error||'서버 오류');return j;
 }
 async function api(action,data,opt){if(!hasAI())throw new Error('noapi');return rawApi(action,{nick:ACC.nick,ph:ACC.ph,...data},opt)}
-async function aiChat(system,messages,max){const j=await api('chat',{system,messages,max_tokens:max||500,model:S.set.model});return j.text||''}
-function parseJ(t){
- t=String(t||'').replace(/^```(json)?/i,'').replace(/```$/,'').trim();
- try{return JSON.parse(t)}catch(e){}
- const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
- return {de:t,ko:'',fix:null,hints:[]};
+async function aiChatR(system,messages,max,lv){const j=await api('chat',{system,messages,max_tokens:max||500,model:S.set.model,lv:lv||''});return{text:j.text||'',stop:j.stop||''}}
+async function aiChat(system,messages,max,lv){return(await aiChatR(system,messages,max,lv)).text}
+/* JSON 답을 엄격하게 읽기 — 실패하면 null */
+function parseStrict(t){
+ t=String(t||'').replace(/^\s*```(json)?/i,'').replace(/```\s*$/,'').trim();
+ try{const j=JSON.parse(t);if(j&&typeof j==='object')return j}catch(e){}
+ const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a){try{const j=JSON.parse(t.slice(a,b+1));if(j&&typeof j==='object')return j}catch(e){}}
+ return null;
 }
+/* 잘린 JSON에서 완성된 문장만 건져내기 */
+function jField(t,k){const m=String(t).match(new RegExp('"'+k+'"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)("?)'));if(!m)return{v:'',done:false};let v=m[1];try{v=JSON.parse('"'+v.replace(/\\$/,'')+'"')}catch(e){v=v.replace(/\\n/g,'\n').replace(/\\"/g,'"')}return{v,done:m[2]==='"'}}
+function wholeSent(s){s=String(s).trim();const m=s.match(/^[\s\S]*[.!?…](?=\s|$|["“”»])/);return m?m[0].trim():''}
+function salvageJ(t){
+ t=String(t||'');
+ if(!/^\s*(```(json)?\s*)?\{/i.test(t)){const s=t.replace(/```/g,'').trim();return s?{de:s,ko:'',fix:null,hints:[]}:null}
+ const d=jField(t,'de'),k=jField(t,'ko');
+ const de=d.done?d.v:wholeSent(d.v);const ko=k.done?k.v:wholeSent(k.v);
+ return de||ko?{de,ko,fix:null,hints:[],partial:true}:null;
+}
+function parseJ(t){return parseStrict(t)||salvageJ(t)||{de:'',ko:'',fix:null,hints:[]}}
 
 /* ---------- 로그인 · 가입 ---------- */
 function localAccounts(){try{return JSON.parse(localStorage.getItem('los.accounts')||'{}')}catch(e){return{}}}

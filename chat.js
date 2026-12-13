@@ -191,10 +191,15 @@ async function sendMsg(text,fromMic){
 async function aiTurn(me){
  const c=CT;c.busy=true;renderMsgs();vSet('thinking');
  try{
-  const txt=await aiChat(c.sys,trimMsgs(),c.mode==='tutor'?700:450);
-  if(CT!==c)return;
-  const j=parseJ(txt);
-  c.msgs.push({role:'assistant',content:JSON.stringify(j)});
+  const base=c.mode==='tutor'?700:450;
+  let r=await aiChatR(c.sys,trimMsgs(),base,c.lv);if(CT!==c)return;
+  let j=parseStrict(r.text);
+  if(!j||r.stop==='max_tokens'){ /* 잘렸으면 같은 맥락으로 한 번 더, 여유를 크게 */
+   const r2=await aiChatR(c.sys,trimMsgs(),base*2,c.lv);if(CT!==c)return;
+   j=parseStrict(r2.text)||salvageJ(r2.text)||salvageJ(r.text);
+  }
+  if(!j||!(j.de||j.ko))throw new Error('답이 중간에 끊겼어요');
+  delete j.partial;c.msgs.push({role:'assistant',content:JSON.stringify(j)});
   if(me){if(j.fix&&j.fix.right&&norm(j.fix.right)!==norm(j.fix.wrong||'')){me.fix=j.fix;c.fixes++}else me.checked=c.mode!=='tutor'}
   c.hints=Array.isArray(j.hints)?j.hints.slice(0,2):[];
   c.busy=false;
