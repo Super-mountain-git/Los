@@ -230,6 +230,46 @@ function salvageJ(t){
 }
 function parseJ(t){return parseStrict(t)||salvageJ(t)||{de:'',ko:'',fix:null,hints:[]}}
 
+
+/* ---------- 알림 (OneSignal 웹 푸시) ---------- */
+const OS_ID=()=>((window.LOS_CONFIG&&LOS_CONFIG.ONESIGNAL_APP_ID)||'').trim();
+const IS_IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const IS_STANDALONE=()=>!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
+let OS_READY=false;
+const pushExt=()=>ACC?'los_'+encodeURIComponent(ACC.key):'';
+function pushLoad(){
+ if(!OS_ID()||!ACC||!ACC.srv||window.__osLoading)return;window.__osLoading=true;
+ if(IS_IOS&&!IS_STANDALONE())return; // 아이폰은 홈 화면 앱에서만 알림 가능
+ window.OneSignalDeferred=window.OneSignalDeferred||[];
+ OneSignalDeferred.push(async OS=>{
+  try{await OS.init({appId:OS_ID(),safari_web_id:(window.LOS_CONFIG&&LOS_CONFIG.ONESIGNAL_SAFARI_ID)||undefined,serviceWorkerParam:{scope:location.pathname.replace(/[^/]*$/,'')},serviceWorkerPath:location.pathname.replace(/[^/]*$/,'').slice(1)+'OneSignalSDKWorker.js'});OS_READY=true;
+   if(ACC&&ACC.srv)try{await OS.login(pushExt())}catch(e){}
+   try{OS.Notifications.addEventListener('permissionChange',()=>{if(location.hash==='#set')render()})}catch(e){}
+  }catch(e){console.warn('OneSignal',e)}
+ });
+ const s=document.createElement('script');s.src='https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';s.defer=true;document.head.appendChild(s);
+}
+function pushState(){
+ if(!OS_ID()||!ACC||!ACC.srv)return'off';
+ if(IS_IOS&&!IS_STANDALONE())return'ios';
+ if(!('Notification' in window))return'unsupported';
+ return Notification.permission; // granted | denied | default
+}
+/* 반드시 버튼 클릭 안에서 바로 불러야 해요 (아이폰 규칙) */
+function pushAsk(){
+ const st=pushState();
+ if(st==='ios'){toast('Safari 공유 버튼 → 홈 화면에 추가 후, 홈 화면의 Los! 앱에서 켜 주세요');return Promise.resolve(false)}
+ if(st!=='default'&&st!=='granted')return Promise.resolve(false);
+ let p;
+ try{p=(window.OneSignal&&OneSignal.Notifications)?OneSignal.Notifications.requestPermission():Notification.requestPermission()}catch(e){p=Promise.resolve()}
+ return Promise.resolve(p).then(async()=>{
+  const ok=('Notification' in window)&&Notification.permission==='granted';
+  if(ok&&window.OneSignal&&OS_READY){try{await OneSignal.login(pushExt());if(OneSignal.User&&OneSignal.User.PushSubscription)await OneSignal.User.PushSubscription.optIn()}catch(e){}}
+  return ok;
+ });
+}
+function pushLogout(){try{if(window.OneSignal&&OS_READY)OneSignal.logout()}catch(e){}}
+
 /* ---------- 로그인 · 가입 ---------- */
 function localAccounts(){try{return JSON.parse(localStorage.getItem('los.accounts')||'{}')}catch(e){return{}}}
 async function signIn(nick,pw,mode,invite){
@@ -251,7 +291,7 @@ async function signIn(nick,pw,mode,invite){
  return ACC;
 }
 function restoreSession(){try{const a=JSON.parse(localStorage.getItem('los.session')||'null');if(a&&a.key){ACC=a;loadLocal();return true}}catch(e){}return false}
-function signOut(){if(syncT){clearTimeout(syncT);syncT=0}localStorage.removeItem('los.session');ACC=null;S=blank()}
+function signOut(){pushLogout();if(syncT){clearTimeout(syncT);syncT=0}localStorage.removeItem('los.session');ACC=null;S=blank()}
 
 /* ---------- 동기화 ---------- */
 let syncT=0,syncState='이 기기에만 저장',syncBusy=false;

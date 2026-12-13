@@ -45,7 +45,7 @@ document.addEventListener('submit',async e=>{
 });
 function afterLogin(isNew){
  if(!S.prof||isNew&&!S.prof){startOnboarding();return}
- closeOnb();if(location.hash!=='#home')history.replaceState(null,'','#home');go();initSync();
+ closeOnb();if(location.hash!=='#home')history.replaceState(null,'','#home');go();initSync();pushLoad();
 }
 function closeOnb(){$('#onb').className='onb';$('#onb').innerHTML='';document.body.style.overflow=''}
 ACT.logout=()=>confirmBox('로그아웃할까요? 기록은 계정에 남아 있어요.',async()=>{if(hasAI()&&syncT){clearTimeout(syncT);syncT=0;await pushSync()}signOut();AUTH.mode='login';showAuth()});
@@ -122,7 +122,7 @@ ACT.obqskip=()=>{OB.a.rec=lvFromSelf();OB.i++;obDraw()};
 ACT.obnext=()=>{
  const st=OBSTEPS[OB.i],a=OB.a;
  if(st==='name'){const v=($('#obname').value||'').trim();if(!v){toast('이름을 넣어 주세요');return}a.name=v}
- if(st==='notif'){const t=$('#obtime');if(t)a.ntime=t.value||'20:00';if(a.notif!=='none'&&'Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission()}catch(e){}}}
+ if(st==='notif'){const t=$('#obtime');if(t)a.ntime=t.value||'20:00';if(a.notif!=='none'&&pushState()==='default'){pushAsk()}}
  OB.i++;obDraw();
 };
 ACT.obpick=b=>{OB.a[b.dataset.k]=b.dataset.v;obDraw()};

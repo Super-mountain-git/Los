@@ -388,7 +388,7 @@ async function boot(){
   for(const o of W){(BY[o.ci]=BY[o.ci]||[]).push(o);WID[o.id]=o}
  }catch(e){if(msg)msg.textContent='단어 파일을 불러오지 못했어요. 새로고침해 주세요.';return}
  buildLessons();
- if(restoreSession()){if(!LVS.includes(S.set.lv))S.set.lv='A1';if(!S.prof)startOnboarding();else{go();initSync()}}
+ if(restoreSession()){if(!LVS.includes(S.set.lv))S.set.lv='A1';if(!S.prof)startOnboarding();else{go();initSync();pushLoad()}}
  else showAuth();
 }
 boot();

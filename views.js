@@ -349,8 +349,15 @@ function vSettings(){
   <button class="btn ghost" data-act="redoob">처음 설정 다시 하기</button>
  </div>
  <div class="card" style="display:grid;gap:14px"><b style="font-size:18px">알림</b>
-  <div class="sm mu">${pr.notif==='none'?'알림 받지 않음':pr.notif==='lesson'?'레슨 및 연속 학습 알림만':'모든 알림'} · ${esc(pr.ntime||'20:00')}</div>
-  <p class="xs mu" style="margin:0">웹앱은 정해진 시간에 스스로 알림을 보낼 수 없어서, 지금은 시간만 저장해요. 아이폰 ‘미리 알림’이나 캘린더에 같은 시간으로 반복 알림을 만들어 두면 좋아요.</p>
+  ${(()=>{const ps=pushState();return ps==='off'?`<p class="xs mu" style="margin:0">${ACC.srv?'알림 서버가 아직 준비되지 않았어요.':'알림은 서버 계정(구글 드라이브 저장)에서만 쓸 수 있어요.'}</p>`
+  :ps==='ios'?`<div class="sm">📲 아이폰은 <b>Safari 공유 버튼 → 홈 화면에 추가</b>한 뒤, 홈 화면의 <b>Los!</b> 앱에서 알림을 켤 수 있어요.</div>`
+  :ps==='unsupported'?`<p class="xs mu" style="margin:0">이 브라우저는 알림을 지원하지 않아요.</p>`
+  :ps==='denied'?`<div class="sm">🔕 알림이 차단돼 있어요. ${IS_IOS?'아이폰 설정 → 알림 → Los!':'브라우저 사이트 설정'}에서 허용해 주세요.</div>`
+  :ps==='granted'?`<div class="row" style="justify-content:space-between"><span>🔔 이 기기 알림</span><b style="color:var(--ok)">켜짐</b></div>`
+  :`<button class="btn big" data-act="pushon">🔔 이 기기에서 알림 켜기</button>`})()}
+  <div style="display:grid;gap:6px"><span class="sm mu" style="font-weight:700">알림 종류</span><div class="seg">${[['all','모든 알림'],['lesson','레슨·연속 학습만'],['none','받지 않기']].map(([k,t])=>`<button class="${(pr.notif||'all')===k?'on':''}" data-act="pnotif" data-v="${k}">${t}</button>`).join('')}</div></div>
+  ${pr.notif!=='none'?`<label class="f"><span>알림 시간 (매일, 그날 아직 공부 안 했으면 알려 드려요)</span><input class="inp" type="time" id="pntime" value="${esc(pr.ntime||'20:00')}" step="3600"></label>`:''}
+  ${pushState()==='granted'&&pr.notif!=='none'?`<button class="btn ghost" data-act="pushtest">테스트 알림 보내기</button>`:''}
  </div>
  <div class="card" style="display:grid;gap:14px"><b style="font-size:18px">소리 · 말하기</b>
   <div style="display:grid;gap:6px"><span class="sm mu" style="font-weight:700">발음 자동 재생</span>${seg('voice',[[1,'켜기'],[0,'끄기']])}</div>
@@ -368,6 +375,10 @@ function vSettings(){
   <button class="btn line" data-act="reset" style="width:max-content">학습 기록 초기화</button></div>
  <p class="xs mu">단어·예문: 독일어 A2·B1 필수어휘(WORTLISTE) 교재, 직접 정리한 A1·추가 어휘(<span class="plus">추가</span>) · 말하기 자료: 과외 자료 · 한글 발음은 참고용 근사 표기 · 발음 점수는 음성 인식 결과와 정답 문장의 단어 일치율이에요.</p></div>`;
 }
+ACT.pushon=b=>{pushAsk().then(ok=>{toast(ok?'알림을 켰어요 🔔':'알림이 켜지지 않았어요');render()})};
+ACT.pnotif=b=>{S.prof=S.prof||{};S.prof.notif=b.dataset.v;S.prof.ntime=S.prof.ntime||'20:00';save();render();if(b.dataset.v!=='none'&&pushState()==='default')pushAsk().then(()=>render())};
+ACT.pushtest=async b=>{b.disabled=true;try{await api('pushtest',{});toast('보냈어요! 몇 초 안에 도착해요')}catch(e){toast('보내지 못했어요: '+e.message)}b.disabled=false};
+document.addEventListener('change',e=>{if(e.target.id==='pntime'){S.prof=S.prof||{};S.prof.ntime=(e.target.value||'20:00').slice(0,2)+':00';e.target.value=S.prof.ntime;save();toast('매일 '+S.prof.ntime+'에 알려 드릴게요')}});
 ACT.set=b=>{const v=b.dataset.v;const k=b.dataset.k;S.set[k]=isNaN(+v)?v:+v;S.set.ts=Date.now();save();render()};
 ACT.syncnow=async()=>{await initSync();await pushSync();toast('동기화했어요')};
 ACT.redoob=()=>confirmBox('처음 설정(목표·레벨)을 다시 할까요? 학습 기록은 그대로예요.',()=>startOnboarding());
