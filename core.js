@@ -330,33 +330,66 @@ function paintSync(){const e=$('#syncst');if(e)e.textContent=syncState}
 
 /* ---------- speech: TTS ---------- */
 let VOICES=[];
+const GOODV=/premium|enhanced|verbessert|erweitert|향상|고음질|프리미엄|neural|natural/i;
 function loadVoices(){try{VOICES=speechSynthesis.getVoices().filter(v=>/^de(-|_|$)/i.test(v.lang))}catch(e){}}
-if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
+if('speechSynthesis' in window){loadVoices();try{speechSynthesis.addEventListener('voiceschanged',loadVoices)}catch(e){speechSynthesis.onvoiceschanged=loadVoices}}
+/* 아이폰은 목소리 목록을 늦게 줘요 — 준비될 때까지 잠깐 기다려요 (최대 1.5초) */
+function voicesReady(){
+ if(VOICES.length||!('speechSynthesis' in window))return Promise.resolve();
+ return new Promise(r=>{let n=0;const t=setInterval(()=>{loadVoices();if(VOICES.length||++n>15){clearInterval(t);r()}},100)});
+}
 function pickVoice(){
  if(!VOICES.length)loadVoices();
  if(S.set.vname){const v=VOICES.find(v=>v.name===S.set.vname);if(v)return v}
- const pref=[/premium|enhanced|verbessert|erweitert/i,/anna/i,/google/i,/helena|katja|marlene|petra|vicki/i];
- for(const r of pref){const v=VOICES.find(v=>r.test(v.name)&&/de-DE/i.test(v.lang));if(v)return v}
- return VOICES.find(v=>/de-DE/i.test(v.lang))||VOICES[0]||null;
+ const de=VOICES.filter(v=>/de[-_]DE/i.test(v.lang));const pool=de.length?de:VOICES;
+ const pref=[GOODV,/anna|helena|petra|markus|yannick|katja|marlene|vicki|hans/i,/google/i];
+ for(const r of pref){const v=pool.find(v=>r.test(v.name)&&!/eloquence|grandma|grandpa|rocko|shelley|flo|reed|sandy/i.test(v.name));if(v)return v}
+ return pool.find(v=>v.localService)||pool[0]||null;
 }
-const cleanTTS=t=>String(t).replace(/[*_#>`~]/g,'').replace(/\p{Extended_Pictographic}/gu,'').replace(/\s+/g,' ').trim();
-/* iOS: '재생' 오디오 세션이면 무음 모드에서도 소리가 나요 */
+const hasGoodVoice=()=>VOICES.some(v=>GOODV.test(v.name));
+const ABBR=[[/\bz\.\s?B\./g,'zum Beispiel'],[/\bd\.\s?h\./g,'das heißt'],[/\bu\.\s?a\./g,'unter anderem'],[/\busw\./g,'und so weiter'],[/\bbzw\./g,'beziehungsweise'],[/\bca\./g,'circa'],[/\bNr\./g,'Nummer'],[/\bStr\./g,'Straße'],[/\bjmdm\./g,'jemandem'],[/\bjmdn\./g,'jemanden'],[/\bjmds\./g,'jemandes'],[/\betw\./g,'etwas'],[/\bugs\./g,''],[/\bAkk\./g,''],[/\bDat\./g,'']];
+const cleanTTS=t=>{
+ let s=String(t||'');
+ s=s.replace(/\([^)]*[가-힣][^)]*\)|\[[^\]]*\]/g,' ');                 // 괄호 속 한글·발음 표기
+ s=s.replace(/[가-힣ㄱ-ㅎㅏ-ㅣ]+/g,' ');                                   // 남은 한글
+ s=s.replace(/\b(der|die|das|ein|eine)\/(der|die|das|ein|eine)\b/gi,'$1'); // der/die → der
+ s=s.replace(/(\p{L})\/(\p{L}+)/gu,'$1 oder $2');                          // 나머지 A/B → A oder B
+ for(const [r,v] of ABBR)s=s.replace(r,v);
+ s=s.replace(/[*_#>`~„“”«»"]/g,'').replace(/\p{Extended_Pictographic}/gu,'').replace(/\s*[—–]\s*/g,', ').replace(/\.\.\.|…/g,'.');
+ return s.replace(/\s+/g,' ').replace(/\s+([,.!?])/g,'$1').trim();
+};
+/* 긴 글은 문장 단위로 나눠 이어 읽어요 (아이폰은 긴 글을 단조롭게 읽거나 끊어요) */
+const ttsChunks=s=>{const out=[];for(const p of s.match(/[^.!?]+[.!?]*/g)||[s]){const q=p.trim();if(!q)continue;if(out.length&&(out[out.length-1].length+q.length<90))out[out.length-1]+=' '+q;else out.push(q)}return out};
 /* 오디오 모드는 처음 한 번만 정하고 바꾸지 않아요 — 모드를 바꿀 때마다 아이폰 볼륨 표시가 떠요 */
 let AUD_SET=false;
 function audioPlay(){if(AUD_SET)return;AUD_SET=true;try{if(navigator.audioSession&&navigator.audioSession.type==='auto')navigator.audioSession.type='playback'}catch(e){}}
+let SAYID=0;
 function say(t,opt){
  opt=opt||{};
- return new Promise(res=>{
+ return new Promise(async res=>{
   if(!t||!('speechSynthesis' in window)){res();return}
   try{
    audioPlay();
-   const u=new SpeechSynthesisUtterance(cleanTTS(t));u.lang='de-DE';u.rate=opt.rate||S.set.rate||.95;const v=pickVoice();if(v)u.voice=v;
-   let done=false;const fin=()=>{if(!done){done=true;clearTimeout(g);res()}};
-   const g=setTimeout(fin,Math.max(4000,cleanTTS(t).length*110));
-   u.onend=fin;u.onerror=fin;
-   const busy=speechSynthesis.speaking||speechSynthesis.pending;
-   if(busy&&!opt.queue){speechSynthesis.cancel();setTimeout(()=>{try{speechSynthesis.resume();speechSynthesis.speak(u)}catch(e){fin()}},80)}
-   else{try{speechSynthesis.resume()}catch(e){}speechSynthesis.speak(u)}
+   const id=++SAYID;
+   const txt=cleanTTS(t);if(!txt){res();return}
+   if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();await new Promise(r=>setTimeout(r,80))}
+   if(!VOICES.length)await voicesReady();
+   if(id!==SAYID){res();return}
+   const base=S.set.rate||.95,word=!/\s/.test(txt.replace(/^(der|die|das)\s/i,''));
+   const rate=opt.rate||(word?base*.92:Math.min(1.25,base*1.05));
+   const v=pickVoice(),parts=ttsChunks(txt);
+   for(const part of parts){
+    if(id!==SAYID)break;
+    await new Promise(done=>{
+     const u=new SpeechSynthesisUtterance(part);u.lang=(v&&v.lang)||'de-DE';if(v)u.voice=v;u.rate=rate;u.pitch=1;
+     let ok=false;const fin=()=>{if(!ok){ok=true;clearTimeout(g);done()}};
+     const g=setTimeout(fin,Math.max(3500,part.length*120/rate));
+     u.onend=fin;u.onerror=fin;
+     try{speechSynthesis.resume()}catch(e){}
+     try{speechSynthesis.speak(u)}catch(e){fin()}
+    });
+   }
+   res();
   }catch(e){res()}
  });
 }

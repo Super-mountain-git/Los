@@ -52,9 +52,10 @@ function drawQ(){
   <div class="nvc"><div class="alhero"><b>${esc(x[0])}</b>${x[1]?spkBtn(x[1]):''}</div><div class="alname">[${esc(x[2])}]</div><div class="nvd"></div><p>${esc(x[5])}</p>${STT_OK?`<div class="imic"><button class="mic-sm" data-act="intmic" id="intmic" aria-label="말하기">${I.mic}</button><div><b class="sm" id="intst">눌러서 예시 단어 “${esc(x[3])}”를 말해 보세요</b><div class="heard" id="heard" hidden></div></div></div>`:''}<div class="nvex"><div class="row" style="flex-wrap:nowrap;align-items:center"><div style="flex:1"><b style="font-size:20px">${esc(x[3])}</b><div class="mu sm">${esc(x[4])} · [${esc(hangul(x[3]))}]</div></div>${spkBtn(x[3])}</div></div></div>`,`<button class="btn big" data-act="introok" id="nextb">계속하기</button>`);
   say(x[1]||x[3]).then(()=>{if(x[1]&&SE&&SE.cur===it)say(x[3],{queue:1})});return}
  if(it.k==='aspell'){
-  shell(`<div class="fbt">스펠링 듣고 쓰기</div><div class="fbc" style="padding-bottom:24px"><div class="lsn"><button class="lbig" data-act="asplay" aria-label="다시 듣기">${I.spk}</button><button class="chip" data-act="asslow">🐢 천천히</button></div><div class="fbk" style="text-align:center">철자를 듣고 단어를 써 보세요 (대소문자는 상관없어요)</div></div>
+  const sw=(it.a?it.a.split('/')[0]+' ':'')+it.w;
+  shell(`<div class="fbt">듣고 받아쓰기</div><div class="fbc" style="padding-bottom:24px"><div class="lsn"><button class="lbig" data-act="asplay" aria-label="다시 듣기">${I.spk}</button><button class="chip" data-act="asslow">🐢 천천히</button></div><div class="fbk" style="text-align:center">단어를 듣고 철자를 써 보세요${it.ko?`<br><b style="color:var(--tx)">뜻: ${esc(it.ko)}</b>`:''}<div class="xs mu" style="margin-top:6px">관사는 안 써도 돼요 · 대소문자 상관없어요 · ä는 ae로 써도 돼요</div></div></div>
   <form id="tf" style="display:grid;gap:10px;margin-top:16px">${tinH('들은 단어')}${UML}<button class="btn big">확인</button></form><div id="fb"></div>`);
-  say(spellOut(it.w),{rate:.8});return}
+  say(sw);return}
  if(it.k==='blank3'||it.k==='gq'||it.k==='listen'||it.k==='mp'||it.k==='apick'){
   let sent,trans,opts,title,extra='';
   if(it.k==='blank3'){title='빈칸 채우기';if(!it.opts){const pool=distract(o,'w',6).filter(x=>x.t===o.t);it.opts=shuf([o.c,...shuf(pool).map(x=>clozeTok(x)).filter(t=>t&&t!==o.c).slice(0,2)]);while(it.opts.length<3)it.opts.push(rnd(W).w.split(' ')[0])}
@@ -193,7 +194,7 @@ function startAct(L,i){
   const X=L.al.it,disp0=X.map(x=>x[0]);
   if(i===0){const items=[];for(let k=0;k<X.length;k+=3){const g=X.slice(k,k+3);g.forEach(x=>items.push({o:{id:'ai'+L.k+x[0]},k:'aintro',x}));shuf(g).forEach(x=>items.push({o:{id:'ap'+L.k+x[0]},k:'apick',x,opts:shuf([x[0],...shuf(disp0.filter(d=>d!==x[0])).slice(0,2)])}))}openSes('l0',items,{L,act:0})}
   else if(i===1)openSes('l1',X.map(x=>({o:{id:'ar'+L.k+x[0],de:x[3],ko:x[4]+' · '+x[2]},k:'rep'})),{L,act:1});
-  else if(i===2){const wsx=L.al.sp?shuf(L.al.sp).slice(0,8):X.map(x=>x[3]).filter(w=>/^[\p{L}]+$/u.test(w));openSes('l2',shuf(wsx).slice(0,8).map(w=>({o:{id:'as'+w},k:'aspell',w})),{L,act:2})}
+  else if(i===2){const fb=X.filter(x=>/^[\p{L}]+$/u.test(x[3])).map(x=>({w:x[3],a:'',ko:x[4]}));openSes('l2',spellSet(8,fb).map(x=>({o:{id:'as'+x.w},k:'aspell',...x})),{L,act:2})}
   else{if(hasAI())openChat({mode:'lesson',L});else openSes('l3',(L.al.sp?X:X.slice(0,6)).map(x=>({o:{id:'ad'+x[3]},de:x[3],k:'rep',o:{id:'ad'+x[3],de:L.k===5?x[3]:`${x[3]}. ${spellOut(x[3]).replace(/, /g,' ')}`.slice(0,80),ko:x[4]}})),{L,act:3})}
   return;
  }
@@ -298,15 +299,24 @@ function startMP(){openSes('mp',shuf(MP).slice(0,10).map(m=>({o:{id:'mp-'+m[0]},
 
 
 ACT.applay=()=>{if(SE)say(SE.cur.x[1]||SE.cur.x[3])};
-ACT.asplay=()=>{if(SE)say(spellOut(SE.cur.w),{rate:.8})};
-ACT.asslow=()=>{if(SE)say(spellOut(SE.cur.w),{rate:.6})};
+ACT.asplay=()=>{const c=SE&&SE.cur;if(c)say((c.a?c.a.split('/')[0]+' ':'')+c.w)};
+ACT.asslow=()=>{const c=SE&&SE.cur;if(c)say(c.w,{rate:.55})};
+/* 오늘 공부한 단어(최근 것부터)로 받아쓰기 문제를 만들고, 모자라면 fb로 채워요 */
+function todayWords(){
+ const d0=new Date();d0.setHours(0,0,0,0);const t0=d0.getTime(),out=[];
+ for(const id in S.p){const p=P(id),o=WID[id];if(!p||!o||p.t<t0)continue;if(!/^[\p{L}-]{2,18}$/u.test(o.w))continue;out.push({w:o.w,a:o.a||'',ko:o.ko||'',t:p.t})}
+ return out.sort((a,b)=>b.t-a.t);
+}
+function spellSet(n,fb){const seen=new Set(),r=[];for(const x of [...shuf(todayWords().slice(0,20)),...shuf(fb||[])]){const k=x.w.toLowerCase();if(seen.has(k))continue;seen.add(k);r.push(x);if(r.length>=n)break}return r}
+const spellRaw=s=>String(s).replace(/^\s*(der|die|das)\s+/i,'').toLowerCase().replace(/\s+/g,'').normalize('NFC');
+const spellNorm=s=>norm(String(s).replace(/^\s*(der|die|das)\s+/i,'')).replace(/ /g,'');
 function gradeSpell(v){
- const it=SE.cur;const ok=norm(v).replace(/ /g,'')===norm(it.w).replace(/ /g,'');
+ const it=SE.cur,exact=spellRaw(v)===spellRaw(it.w),ok=exact||spellNorm(v)===spellNorm(it.w);
  SE.locked=true;SE.ans++;const id=it.o.id;SE.seen.add(id);
  if(ok){if(!SE.miss[id]){SE.first.add(id);SE.ok++}}else{SE.miss[id]=(SE.miss[id]||0)+1;SE.q.splice(Math.min(SE.i+3,SE.q.length),0,{...it})}
  const tf=$('#tf');if(tf)tf.style.display='none';
- $('#fb').innerHTML=`<div class="fb ${ok?'ok':'no'}"><h3>${ok?'정답이에요!':'아쉬워요! 나중에 다시 나와요'}</h3><div class="row" style="flex-wrap:nowrap"><div class="ans" style="flex:1">${esc(it.w)}</div>${spkBtn(it.w)}</div><div class="mu">철자: ${esc(spellOut(it.w).replace(/, /g,' - '))}</div></div>`;
- speak(it.w);setFoot();
+ $('#fb').innerHTML=`<div class="fb ${ok?'ok':'no'}"><h3>${ok?(exact?'정답이에요!':'정답이에요! 원래 철자는 이렇게 써요'):'아쉬워요! 나중에 다시 나와요'}</h3><div class="row" style="flex-wrap:nowrap"><div class="ans" style="flex:1">${it.a?`<span class="art ${esc(it.a.split('/')[0])}">${esc(it.a)}</span> `:''}${esc(it.w)}</div>${spkBtn((it.a?it.a.split('/')[0]+' ':'')+it.w)}</div>${it.ko?`<div class="mu">${esc(it.ko)}</div>`:''}${!ok?`<div class="mu">내가 쓴 답: ${esc(v)}</div>`:''}</div>`;
+ chime(ok);setFoot();
 }
 /* ---------- session actions ---------- */
 ACT.sclose=()=>{if(SE&&SE.kind!=='lt'&&SE.ans>0&&SE.i<SE.q.length&&!SE.meta.L){confirmBox('지금까지 푼 카드만 저장하고 나갈까요?',()=>{SE.q=SE.q.slice(0,SE.i);summary()})}else closeSes()};
