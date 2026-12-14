@@ -61,11 +61,17 @@ const OBQ={
 };
 const PERDAY={5:8,15:20,30:34,45:48};
 const NEXT={A1:'A2',A2:'B1',B1:'B2',B2:'B2 완성'};
+/* 기간 계산 근거: 괴테 인스티튜트 레벨별 누적 학습 시간(A1 60–150h, A2 150–260h, B1 260–490h, B2 450–600h)의 중간값.
+   하루 목표 시간 × 실제 출석률 80%로 나눠 계산해요. (예전: 단어 수 ÷ 하루 단어 수 → 너무 짧게 나왔어요) */
+const LVH={A1:105,A2:100,B1:170,B2:150},ATT=.8;
+const UNTILD={'1m':30,'3m':91,'6m':182,'1y':365};
 function obPlan(){
- const a=OB.a,lv=a.rec||lvFromSelf(),n=W.filter(o=>CH[o.ci].lv===lv).length;
- const days=Math.max(14,Math.ceil(n/PERDAY[a.mins||15]*1.15));
+ const a=OB.a,lv=a.rec||lvFromSelf(),mins=a.mins||15,h=LVH[lv]||105;
+ const days=Math.ceil(h*60/(mins*ATT));
  const d=new Date();d.setDate(d.getDate()+days);
- return{lv,next:NEXT[lv],days,date:d,ds:`${d.getMonth()+1}월 ${d.getDate()}일`};
+ const dl=UNTILD[a.until];const need=dl&&days>dl?Math.ceil(h*60/(dl*ATT)/5)*5:0;
+ const ms=new Date();ms.setDate(ms.getDate()+28);
+ return{lv,next:NEXT[lv],days,date:d,ds:`${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일`,hours:h,mins,need,dl,mds:`${ms.getMonth()+1}월 ${ms.getDate()}일`,mon:Math.round(days/30.4)};
 }
 const lvFromSelf=()=>((OBQ.self.find(x=>x[0]===OB.a.self)||[0,0,'A1'])[2]);
 function startOnboarding(){
@@ -100,15 +106,18 @@ function obDraw(){
 function obCards(p){
  const a=OB.a,W2={study:['🌴','독일 유학·생활을 준비하고 있군요','집 구하기, 전입 신고, 은행, 병원처럼 독일 생활에 꼭 필요한 상황을 프리톡에서 미리 연습할 수 있어요.'],travel:['✈️','여행을 계획하고 있군요','공항, 호텔, 식당, 길 묻기 같은 여행 필수 상황을 AI와 실전처럼 연습해요.'],work:['💼','일에서 독일어가 필요하군요','면접, 회의, 동료와 스몰톡, 고객 응대 표현을 코스와 프리톡으로 익혀요.'],exam:['📝','Goethe 시험을 준비하고 있군요','B1 말하기 Teil 1·2·3을 표현 카드와 AI 시험관 연습으로 대비해요.'],people:['💬','사람들과 독일어로 이야기하고 싶군요','처음 만난 사람과의 대화, 약속 잡기, 데이트까지 자연스러운 표현을 연습해요.'],hobby:['🌱','새로운 언어에 도전하고 있군요','매일 조금씩, 연속 학습 불꽃을 키우면서 즐겁게 이어 가요.']};
  const c=a.why.slice(0,2).map(k=>W2[k]);
- c.push(['⏱️',`매일 ${a.mins}분 연습`,`하루 단어 카드 ${minsToN(a.mins)}장과 레슨 1개를 목표로 했어요. ${p.ds}까지 ${p.next} 수준을 목표로 함께해요.`]);
+ c.push(['⏱️',`매일 ${a.mins}분 연습`,`${p.lv} 과정은 보통 약 ${p.hours}시간이 걸려요(괴테 인스티튜트 기준). 하루 ${p.mins}분, 주 5~6일 공부하면 약 ${p.mon}개월 뒤인 ${p.ds}쯤 ${p.next} 수준이에요.`]);
+ c.push(['🚩','4주 뒤 중간 목표',`${p.mds}까지: ${p.lv==='A1'?'독일어 소리 읽기 · 인사 · 자기소개 · 숫자':p.lv==='A2'?'일상 대화 · 과거 이야기 · 약속 잡기':p.lv==='B1'?'의견 말하기 · 경험 설명 · 시험 말하기 Teil 1':'토론 · 긴 글 요약 · 격식 있는 표현'}. 5일마다 점검해서 잘하면 바로 다음 단계로 넘어가요.`]);
+ if(p.need)c.push(['⚡',`${OBQ.until.find(x=>x[0]===a.until)[1]} 목표라면`,`평균 속도로는 빠듯해요. 그 기간에 ${p.next} 수준에 가려면 하루 약 ${p.need}분이 필요해요. 설정에서 언제든 하루 목표를 바꿀 수 있어요.`]);
  if(a.hard)c.push(['🎯',`“${a.hard}”`,'이 고민을 줄이는 연습을 홈과 연습 탭에서 먼저 추천해 드릴게요.']);
  return c;
 }
 const minsToN=m=>({5:10,15:20,30:30,45:40})[m]||20;
 function chartSVG(p){
- const X=t=>20+Math.min(t,90)/90*320,Y=t=>196-172*(1-Math.exp(-(t/p.days)*1.1));
- let d='',f='',s='';for(let t=0;t<=90;t+=2){d+=(t?' L':'M')+X(t).toFixed(1)+' '+Y(t).toFixed(1);s+=(t?' L':'M')+X(t).toFixed(1)+' '+(196-58*(1-Math.exp(-t/60))).toFixed(1)}
- f=d+` L${X(90)} 196 L20 196 Z`;const px=X(p.days),py=Y(Math.min(p.days,90)),ly=Y(p.days);
+ const T=Math.max(90,Math.ceil(p.days*1.15)),ST=Math.max(2,Math.round(T/45));
+ const X=t=>20+Math.min(t,T)/T*320,Y=t=>196-172*(1-Math.exp(-(t/p.days)*1.1));
+ let d='',f='',s='';for(let t=0;t<=T;t+=ST){d+=(t?' L':'M')+X(t).toFixed(1)+' '+Y(t).toFixed(1);s+=(t?' L':'M')+X(t).toFixed(1)+' '+(196-58*(1-Math.exp(-t/(T*.66)))).toFixed(1)}
+ f=d+` L${X(T)} 196 L20 196 Z`;const px=X(p.days),py=Y(Math.min(p.days,T)),ly=Y(p.days);
  return `<svg viewBox="0 0 360 230"><path d="${f}" fill="#e6f5ef"/><line x1="20" y1="${ly}" x2="${px}" y2="${ly}" stroke="#3b6b5c" stroke-width="3" stroke-dasharray="9 7"/><text x="34" y="${ly+24}" fill="#3b6b5c" font-size="14" font-weight="800">⤴ 다음 레벨</text><path d="${s}" fill="none" stroke="#3b6b5c" stroke-width="2"/><text x="300" y="${196-58*(1-Math.exp(-1.5))-10}" fill="#3b6b5c" font-size="14" font-weight="700" text-anchor="middle">혼자서</text><path d="${d}" fill="none" stroke="#4aac8c" stroke-width="4"/><circle cx="${px}" cy="${py}" r="8" fill="#4aac8c" stroke="#fff" stroke-width="3"/><g transform="translate(${Math.min(Math.max(px,70),290)} ${py-22})"><rect x="-58" y="-38" width="116" height="34" rx="12" fill="#55b59a"/><path d="M${Math.max(-50,Math.min(50,px-Math.min(Math.max(px,70),290)))-7} -4 h14 l-7 8z" fill="#55b59a"/><text y="-15" fill="#fff" font-size="17" font-weight="900" text-anchor="middle">${p.ds}</text></g><text x="20" y="222" fill="#555" font-size="14" font-weight="700">지금</text><text x="340" y="222" fill="#555" font-size="14" font-weight="700" text-anchor="end">3개월</text></svg>`;
 }
 function obQuiz(){

@@ -150,13 +150,23 @@ const TY={n:'명사',v:'동사',a:'형용사·부사',p:'표현'};
 const disp=o=>(o.a?o.a+' ':'')+o.w;
 const dispH=o=>(o.a?`<span class="art ${o.a.split('/')[0]}">${esc(o.a)}</span> `:'')+esc(o.w);
 let LESS={},UNITS={A1:[],A2:[],B1:[],B2:[]},LORDER={A1:[],A2:[],B1:[],B2:[]};
-let ALCI=-1;
+let ALCI=-1,PHCI=[];
 const spellOut=w=>[...String(w)].filter(c=>/[\p{L}]/u.test(c)).map(c=>c==='ß'?'Eszett':c.toUpperCase()).join(', ');
 function buildLessons(){
  LESS={};UNITS={A1:[],A2:[],B1:[],B2:[]};LORDER={A1:[],A2:[],B1:[],B2:[]};
  const AL=window.LOS_GRAMMAR.AL;
  if(ALCI<0){CH.push({lv:'A1',de:'Alphabet & Aussprache',ko:'알파벳과 발음',tp:''});ALCI=CH.length-1;BY[ALCI]=[]}
- const au={ci:ALCI,no:0,ls:[],tu:'lena',alpha:true};
+ /* 발음 5일 블록 2개 — 왕초보 첫 10일 */
+ const PH=window.LOS_PH;
+ if(PH&&!PHCI.length)[['Aussprache · Block 1','발음 블록 1 · 파열음·마찰음'],['Aussprache · Block 2','발음 블록 2 · R·콧소리·연결음']].forEach(([de,ko])=>{CH.push({lv:'A1',de,ko,tp:''});PHCI.push(CH.length-1);BY[CH.length-1]=[]});
+ if(PH)[0,1].forEach(b=>{
+  const pu={ci:PHCI[b],no:0,lab:'발음 '+(b+1),ls:[],tu:COURSES.A1.tu[b%2],alpha:true,ph:true};
+  PH.DAYS.slice(b*5,b*5+5).forEach((d,j)=>{const k=b*5+j;const g=(d.g||[]).map(PH.grp);
+   const L={id:'ph.'+k,ci:PHCI[b],k,no:j+1,unit:pu,words:[],ph:d,test:!!d.test,lv:'A1',title:d.t,ks:{ex:d.test?'Kleiner Test':g.map(x=>x.r[0][1]).join(' · '),exk:d.t}};
+   pu.ls.push(L);LESS[L.id]=L;LORDER.A1.push(L)});
+  UNITS.A1.push(pu);
+ });
+ const au={ci:ALCI,no:0,lab:'알파벳',ls:[],tu:'lena',alpha:true};
  AL.forEach((a,k)=>{const L={id:'al.'+k,ci:ALCI,k,no:k+1,unit:au,words:[],al:a,ks:{ex:a.ks[0],exk:a.ks[1]},lv:'A1',day:k+1,title:a.t};au.ls.push(L);LESS[L.id]=L;LORDER.A1.push(L)});
  UNITS.A1.push(au);
  CH.forEach((c,ci)=>{
@@ -171,7 +181,18 @@ function buildLessons(){
   }
   UNITS[lv].push(u);
  });
+ /* 5일 단위: 레슨 4개마다 점검 레슨 1개 — 80% 이상이면 통과, 아니면 보충 후 재점검 */
+ for(const lv of Object.keys(LORDER)){
+  const out=[];let run=[];
+  for(const L of LORDER[lv]){out.push(L);if(L.al||L.ph)continue;run.push(L);
+   if(run.length===4){const u=L.unit,id='chk.'+L.id;
+    const C={id,ci:L.ci,k:L.k,unit:u,words:[].concat(...run.map(x=>x.words)),chk:true,test:true,src:run.map(x=>x.id),lv,title:'5일 점검',ks:{ex:'Wiederholung',exk:'지난 4일 복습 테스트'}};
+    u.ls.splice(u.ls.indexOf(L)+1,0,C);LESS[id]=C;out.push(C);run=[]}}
+  out.forEach((L,i)=>L.day=i+1);LORDER[lv]=out;
+ }
+ for(const lv of Object.keys(UNITS))UNITS[lv].forEach(u=>u.ls.forEach((L,i)=>L.no=i+1));
 }
+const PASS=80;
 
 /* ---------- state (계정별) ---------- */
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -197,7 +218,10 @@ function save(){if(!ACC)return;try{localStorage.setItem(LSK(),JSON.stringify(S))
 const learned=o=>{const p=P(o.id);return p&&p.s>0};
 function streak(){let n=0,d=dayNo();const act=x=>x&&(x.n||x.t||x.l||x.s||x.g);if(!act(S.days[today()]))d--;while(act(S.days[noToStr(d)])){n++;d--}return n}
 function due(){const t=dayNo();return W.filter(o=>{const p=P(o.id);return p&&p.s>0&&p.d<=t}).sort((a,b)=>P(a.id).d-P(b.id).d||P(a.id).b-P(b.id).b)}
-const lesDone=L=>{const r=S.les[L.id];return r&&r.a&&r.a.slice(0,3).every(Boolean)};
+/* 하루 2개 활동이면 완료. 점검 레슨은 통과해야 완료 (예전 진도: 다음 레슨을 이미 시작했으면 통과로 봐요) */
+const lesDone=L=>{const r=S.les[L.id];
+ if(L.chk&&!(r&&r.pass)){const ls=LORDER[L.lv],n=ls[ls.indexOf(L)+1],rn=n&&S.les[n.id];if(rn&&rn.a&&rn.a[0])return true}
+ if(!r||!r.a)return false;if(L.test)return !!r.pass;return !!(r.a[0]&&r.a[1])};
 function curLesson(lv){lv=lv||S.set.lv;return LORDER[lv].find(L=>!lesDone(L))||LORDER[lv][LORDER[lv].length-1]}
 
 /* ---------- 서버 (Google Apps Script) ---------- */
@@ -291,7 +315,7 @@ async function signIn(nick,pw,mode,invite){
  return ACC;
 }
 function restoreSession(){try{const a=JSON.parse(localStorage.getItem('los.session')||'null');if(a&&a.key){ACC=a;loadLocal();return true}}catch(e){}return false}
-function signOut(){pushLogout();if(syncT){clearTimeout(syncT);syncT=0}localStorage.removeItem('los.session');ACC=null;S=blank()}
+function signOut(){pushLogout();try{FR=null;FRERR=0}catch(e){}if(syncT){clearTimeout(syncT);syncT=0}localStorage.removeItem('los.session');ACC=null;S=blank()}
 
 /* ---------- 동기화 ---------- */
 let syncT=0,syncState='이 기기에만 저장',syncBusy=false;

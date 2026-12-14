@@ -6,7 +6,7 @@ let route='home',sub=null,wq={q:'',f:'all',lim:60},tcat='all',ttab='rec',tchip='
 const {G:GRAM,MP}=window.LOS_GRAMMAR;
 
 function nav(){
- const h=TABS.map(([k,n,ic])=>`<a href="#${k}" class="tab${route===k||(k==='me'&&route==='set')?' on':''}">${ic}<span>${n}</span></a>`).join('');
+ const h=TABS.map(([k,n,ic])=>`<a href="#${k}" class="tab${route===k||(k==='me'&&(route==='set'||route==='fr'))?' on':''}">${ic}<span>${n}</span></a>`).join('');
  $('#tabs').innerHTML=h;
  $('#side').innerHTML=`<div class="logo"><i>Los</i>Los!</div>${h}<a href="#set" class="tab${route==='set'?' on':''}">${I.gear}<span>설정</span></a><div class="flame">${I.fire}<span>${streak()}</span></div>`;
  const fl=`<button class="flame big" data-act="gochal" aria-label="연속 학습 ${streak()}일">${I.fire}<span>${streak()}</span></button>`;
@@ -14,7 +14,7 @@ function nav(){
  if(route==='home'){
   top=`<div class="tbar"><button class="cchip" data-act="course" aria-label="코스 선택"><span class="flag">🇩🇪</span><b>${S.set.lv} 코스</b><span class="mu">▾</span></button><div></div>${fl}</div>`;
  }else{
-  const T={talk:'프리톡',prac:'연습',chal:'챌린지',me:'프로필',set:'설정'}[route];
+  const T={talk:'프리톡',prac:'연습',chal:'챌린지',me:'프로필',set:'설정',fr:sub?'친구와 비교':'친구'}[route];
   const right=route==='talk'?`<div class="row" style="gap:8px"><button class="rbtn" data-act="thist" aria-label="대화 기록">${I.hist}</button><button class="rbtn" data-act="tfavs" aria-label="즐겨찾기">${I.heartf}</button></div>`:route==='me'?`<a class="rbtn" href="#set" aria-label="설정">${I.gear}</a>`:route==='set'?`<a class="rbtn" href="#me" aria-label="프로필로">${I.x}</a>`:fl;
   top=`<div class="tbar big"><div class="ttl">${T}</div><div></div>${right}</div>`;
  }
@@ -24,13 +24,13 @@ function nav(){
 function go(){
  if(!ACC)return;
  closeSheet();
- const h=location.hash.slice(1);route=[...TABS.map(t=>t[0]),'set'].includes(h)?h:'home';sub=null;scrolledCur=false;popId=null;render();window.scrollTo(0,0);
+ const h=location.hash.slice(1);route=[...TABS.map(t=>t[0]),'set','fr'].includes(h)?h:'home';sub=null;scrolledCur=false;popId=null;render();window.scrollTo(0,0);
 }
 addEventListener('hashchange',go);
 function render(){
  if(!ACC||!W.length)return;
  nav();
- $('#view').innerHTML=({home:vCourse,talk:vTalk,prac:vPrac,chal:vChal,me:vProfile,set:vSettings})[route]();
+ $('#view').innerHTML=({home:vCourse,talk:vTalk,prac:vPrac,chal:vChal,me:vProfile,set:vSettings,fr:vFriends})[route]();
  paintSync();
  if(route==='home')afterCourse();
 }
@@ -44,23 +44,23 @@ function vCourse(){
  const open=popId==='none'?null:popId?LESS[popId]:cur;
  let path='';
  for(const u of UNITS[lv]){
-  path+=`<div class="udiv" data-u="${u.ci}"><span>유닛 ${u.no}<b>${esc(CH[u.ci].ko)}</b></span></div>`;
+  path+=`<div class="udiv" data-u="${u.ci}"><span>${u.lab||'유닛 '+u.no}<b>${esc(CH[u.ci].ko)}</b></span></div>`;
   u.ls.forEach((L,i)=>{
    const d=lesDone(L),isCur=L===cur,r=S.les[L.id];
-   path+=`<div class="nrow k${i%LIC.length}" style="transform:translateX(${OFF[i%OFF.length]}px)">${isCur?`<div class="nbub">${esc(L.title)}</div>`:''}<button class="cnode${d?' done':isCur?' cur':' todo'}" id="n-${L.id.replace('.','-')}" data-act="nodepop" data-id="${L.id}" aria-label="${esc(L.title)}">${d?I.check:LIC[i%LIC.length]}</button>${!isCur?`<span class="nlab">${esc(L.title)}${d&&r&&r.st?' '+'★'.repeat(r.st):''}</span>`:''}</div>`;
+   path+=`<div class="nrow k${i%LIC.length}" style="transform:translateX(${OFF[i%OFF.length]}px)">${isCur?`<div class="nbub">${esc(L.title)}</div>`:''}<button class="cnode${d?' done':isCur?' cur':' todo'}" id="n-${L.id.replace('.','-')}" data-act="nodepop" data-id="${L.id}" aria-label="${esc(L.title)}">${d?I.check:L.test?'<b style="font-size:20px">🏅</b>':LIC[i%LIC.length]}</button>${!isCur?`<span class="nlab">${esc(L.title)}${d&&r&&r.st?' '+'★'.repeat(r.st):''}</span>`:''}</div>`;
    if(L===open)path+=popCard(L,OFF[i%OFF.length]);
   });
  }
  const u0=cur.unit;
  return `<div class="wrap">
  <div class="cprog"><div class="bar thin" aria-label="코스 진도"><b style="width:${dn/Ls.length*100}%"></b></div>
- <div class="uhd"><div><small id="uno">유닛 ${u0.no}</small><b id="uttl">${esc(CH[u0.ci].ko)}</b></div><button class="ubook" id="ubook" data-act="unitw" data-ci="${u0.ci}" aria-label="유닛 단어">${I.book}</button></div></div>
+ <div class="uhd"><div><small id="uno">${u0.lab||'유닛 '+u0.no}</small><b id="uttl">${esc(CH[u0.ci].ko)}</b></div><button class="ubook" id="ubook" data-act="unitw" data-ci="${u0.ci}" aria-label="유닛 단어">${I.book}</button></div></div>
  <div class="path">${path}</div>
  <p class="xs mu" style="text-align:center">${lv} ${COURSES[lv].n} · ${Ls.length}개 레슨 중 ${dn}개 완료</p></div>`;
 }
 function popCard(L,ox){
  const r=S.les[L.id]||{a:[0,0,0,0]};const a=r.a||[0,0,0,0];const d=lesDone(L);
- return `<div class="pop2" style="--ax:calc(50% + ${ox||0}px)"><button class="pmore" data-act="lesson" data-id="${L.id}" aria-label="레슨 자세히">•••</button><div class="ks">${esc(L.ks.ex)}</div><div class="kk">${esc(L.ks.exk)}</div><div class="pact">${['수업','스피킹','응용','대화'].map((t,i)=>`<span class="${a[i]?'on':''}">${a[i]?'✓ ':''}${t}</span>`).join('')}</div>
+ return `<div class="pop2" style="--ax:calc(50% + ${ox||0}px)"><button class="pmore" data-act="lesson" data-id="${L.id}" aria-label="레슨 자세히">•••</button><div class="ks">${esc(L.ks.ex)}</div><div class="kk">${esc(L.ks.exk)}</div><div class="pact">${(L.test?['듣고 고르기','짝 맞추기']:L.ph?['소리 카드','짝 맞추기']:['수업','스피킹']).map((t,i)=>`<span class="${a[i]?'on':''}">${a[i]?'✓ ':''}${t}</span>`).join('')}</div>
  <button class="go" data-act="lesson" data-id="${L.id}">${d?'복습하기':a.some(Boolean)?'이어서 하기':'시작하기'}</button></div>`;
 }
 ACT.nodepop=b=>{const cur=curLesson(),id=b.dataset.id,openNow=popId==='none'?null:(popId||cur.id);popId=openNow===id?'none':id;const y=scrollY;render();scrollTo(0,y);if(popId!=='none')requestAnimationFrame(popIntoView)};
@@ -76,7 +76,7 @@ function afterCourse(){
  const cur=curLesson();const el=document.getElementById('n-'+cur.id.replace('.','-'));
  if(el&&!scrolledCur){scrolledCur=true;requestAnimationFrame(()=>el.scrollIntoView({block:'center'}))}
  if(!('IntersectionObserver' in window))return;
- const io=new IntersectionObserver(es=>{for(const e of es){if(e.isIntersecting||e.boundingClientRect.top<120){const ci=+e.target.dataset.u;const u=UNITS[S.set.lv].find(x=>x.ci===ci);if(!u)continue;const a=$('#uno'),b=$('#uttl'),k=$('#ubook');if(a)a.textContent=`유닛 ${u.no}`;if(b)b.textContent=CH[ci].ko;if(k)k.dataset.ci=ci}}},{rootMargin:'-120px 0px -55% 0px'});
+ const io=new IntersectionObserver(es=>{for(const e of es){if(e.isIntersecting||e.boundingClientRect.top<120){const ci=+e.target.dataset.u;const u=UNITS[S.set.lv].find(x=>x.ci===ci);if(!u)continue;const a=$('#uno'),b=$('#uttl'),k=$('#ubook');if(a)a.textContent=u.lab||`유닛 ${u.no}`;if(b)b.textContent=CH[ci].ko;if(k)k.dataset.ci=ci}}},{rootMargin:'-120px 0px -55% 0px'});
  $$('.udiv').forEach(d=>io.observe(d));
 }
 ACT.gochal=()=>{location.hash='chal'};
@@ -94,6 +94,7 @@ ACT.setlv=b=>{S.set.lv=b.dataset.v;S.set.ts=Date.now();save();closeSheet();if(ro
 ACT.unitw=b=>unitSheet(+b.dataset.ci);
 function unitSheet(ci){
  if(ci===ALCI)return alphaSheet();
+ if(PHCI.includes(ci))return phSheet(ci);
  const c=CH[ci],ws=BY[ci]||[],k=ws.filter(learned).length;
  openSheet(`<div style="display:grid;gap:12px"><div class="row" style="justify-content:space-between"><span class="pill">${c.lv} · ${ws.length}단어 · ${k}개 학습</span><button class="chip" data-act="close">닫기</button></div>
  <h2 style="font-size:24px">${esc(c.ko)}</h2><div class="mu">${esc(c.de)}</div><div class="bar"><b style="width:${ws.length?k/ws.length*100:0}%"></b></div>
@@ -108,6 +109,15 @@ function alphaSheet(){
  ${AL.slice(0,3).map(a=>`<div class="algrid">${a.it.map(x=>`<button class="alc" data-act="say" data-t="${esc(x[1]||x[3])}"><b>${esc(x[0])}</b><small>${esc(x[2])}</small></button>`).join('')}</div>`).join('')}</div>`);
 }
 ACT.alpha=()=>unitSheet(ALCI);
+/* 발음 블록 — 교재처럼 표로 보고, 단어를 누르면 발음 */
+function phTable(gks){const P=window.LOS_PH;return gks.map(k=>{const g=P.grp(k);return `<div class="phw sm"><div class="phbar"><i></i><i></i><i class="o"></i><span class="phtag">${esc(g.ipa)} · ${esc(g.tip)}</span></div>${g.r.map(r=>`<div class="phrow"><div class="phl"><b>${esc(r[0])}</b></div><button class="phword" data-act="say" data-t="${esc(r[1])}">${phHi(r)}</button></div>`).join('')}</div>`}).join('')}
+function phSheet(ci){
+ const u=UNITS.A1.find(x=>x.ci===ci);if(!u)return;
+ openSheet(`<div style="display:grid;gap:12px"><div class="row" style="justify-content:space-between"><span class="pill">${esc(u.lab)} · 5일</span><button class="chip" data-act="close">닫기</button></div>
+ <h2 style="font-size:23px">${esc(CH[ci].ko)}</h2><div class="mu sm">하루 2개 활동 · 5일째 점검에서 ${PASS}% 이상이면 다음 단계로 넘어가요</div>
+ <div class="mlist">${u.ls.map(L=>`<button class="mrow" data-act="lesson" data-id="${L.id}"><span class="mic2" style="font-weight:900">${lesDone(L)?'✓':L.test?'🏅':L.no}</span><b>${esc(L.title)}<small class="mu" style="display:block;font-weight:600;font-size:13px">${esc(L.ph.s)}</small></b><span class="mu">›</span></button>`).join('')}</div>
+ ${phTable([].concat(...u.ls.filter(L=>!L.test).map(L=>L.ph.g)))}</div>`);
+}
 ACT.calendar=()=>{
  const d=new Date(),y=d.getFullYear(),m=d.getMonth();let html='';
  for(let k=0;k<2;k++){const yy=m-k<0?y-1:y,mm=(m-k+12)%12,first=new Date(yy,mm,1),days=new Date(yy,mm+1,0).getDate(),off=(first.getDay()+6)%7;let cells='';for(let i=0;i<off;i++)cells+='<i></i>';for(let dd=1;dd<=days;dd++){const key=yy+'-'+String(mm+1).padStart(2,'0')+'-'+String(dd).padStart(2,'0'),x=S.days[key],on=x&&(x.n||x.t||x.l||x.s||x.g);cells+=`<i class="${on?'on':''}${key===today()?' td':''}">${on?'🔥':dd}</i>`}html=`<div class="calm2"><b>${yy}년 ${mm+1}월</b><div class="calg">${'월화수목금토일'.split('').map(x=>`<span>${x}</span>`).join('')}${cells}</div></div>`+html}
@@ -303,6 +313,7 @@ function vChal(){
  const B=[['🔥','3일 연속',st>=3],['🏅','7일 연속',st>=7],['👑','30일 연속',st>=30],['🌱','첫 단어 10개',all>=10],['📗','단어 100개',all>=100],['📚','단어 500개',all>=500],['🧠','단어 1000개',all>=1000],['🎯','첫 레슨',les>=1],['🏁','레슨 20개',les>=20],['💬','첫 AI 대화',tt>=1],['🌍','프리톡 10개 주제',Object.keys(S.talk).length>=10],['🗣️','1000단어 말하기',ts>=1000],['📕','문법 10개 주제',Object.keys(S.gq).length>=10]];
  return `<div class="wrap">${tabs}
  <div class="card" style="display:flex;align-items:center;gap:16px"><span style="font-size:52px;line-height:1">🔥</span><div style="flex:1"><b style="font-size:24px">불꽃 기록부</b><div class="mu sm">${st}일 연속 · 1일 1레슨으로 불꽃 유지!</div></div><button class="ib" data-act="calendar">›</button></div>
+ ${chalFriendsH()}
  <div class="sec"><h2>오늘의 챌린지</h2><div class="chal">${goals.map(([t,ok,p,a])=>`<div><span class="cb ${ok?'on':''}">✓</span><b style="flex:1">${t}</b><span class="sm mu">${p}</span>${ok?'':`<button class="chip" data-act="${a}">하기</button>`}</div>`).join('')}</div></div>
  <div class="sec"><h2>배지</h2><div class="badges">${B.map(([e,t,on])=>`<div class="badge${on?' on':''}"><span class="e">${e}</span>${t}</div>`).join('')}</div></div></div>`;
 }
@@ -312,6 +323,7 @@ ACT.gotalk=()=>{location.hash='talk'};
 
 /* ---------- 프로필 ---------- */
 function vProfile(){
+ if(ACC.srv&&hasAI()&&(!FR||Date.now()-FRT>45000))setTimeout(()=>frRefresh(),0);
  let ts=0,tm=0,tt=0;for(const k in S.days){const x=S.days[k];ts+=x.s||0;tm+=x.m||0;tt+=x.t||0}
  const said=S.hist.reduce((a,h)=>a+(h.turns||0),0)+Math.round(ts/6);
  const ps=W.map(o=>P(o.id)).filter(Boolean),sN=ps.filter(p=>p.s>0);
@@ -323,7 +335,8 @@ function vProfile(){
  const mastery=[['매우 숙달된 단어',sN.filter(p=>p.b>=5).length,'#7b61ff'],['숙달된 단어',sN.filter(p=>p.b>=3&&p.b<5).length,'#a996ff'],['아직 서툰 단어',sN.filter(p=>p.b<3&&!(p.w>0&&p.b<=1)).length,'#d4cbff'],['재학습 필요 단어',sN.filter(p=>p.w>0&&p.b<=1).length,'#ece8ff']];
  const ini=(ACC.nick||'?').slice(0,1).toUpperCase();
  return `<div class="wrap">
- <div class="phead"><div class="pava">${esc(ini)}</div><div><b>${esc(S.set.name||ACC.nick)}</b><div class="sm mu">@${esc(ACC.nick)} · ${S.set.lv} ${COURSES[S.set.lv].n}${S.prof&&S.prof.created?' · '+esc(S.prof.created)+' 시작':''}</div><div class="xs" style="color:${ACC.srv?'var(--ok)':'var(--mu)'};font-weight:800">${ACC.srv?'☁️ 구글 드라이브 계정':'📱 이 기기 계정'}</div></div></div>
+ <div class="phead"><button class="pava2" data-act="photo" aria-label="프로필 사진 바꾸기">${avatarH(myPhoto(),S.set.name||ACC.nick,72)}<span class="pedit">✎</span></button><div><b>${esc(S.set.name||ACC.nick)}</b><div class="sm mu">@${esc(ACC.nick)} · ${S.set.lv} ${COURSES[S.set.lv].n}${S.prof&&S.prof.created?' · '+esc(S.prof.created)+' 시작':''}</div><div class="xs" style="color:${ACC.srv?'var(--ok)':'var(--mu)'};font-weight:800">${ACC.srv?'☁️ 구글 드라이브 계정':'📱 이 기기 계정'}</div></div></div>
+${ACC.srv&&hasAI()?`<button class="frbtn" data-act="gofr"><span class="fri">👥</span><div style="flex:1;text-align:left"><b>친구</b><div class="xs mu">${FR&&FR.me?esc(FR.me.tag)+' · '+(FR.friends||[]).length+'명':'친구 추가 · 학습 비교 · 함께 챌린지'}</div></div>${FR&&FR.inReq&&FR.inReq.length?`<span class="cnt">${FR.inReq.length}</span>`:''}<span class="mu">›</span></button>`:''}
  <h2 class="sech" style="text-align:center;font-weight:700;color:var(--mu)">학습 하이라이트</h2>
  <div class="hl2"><div class="hlc"><span class="hli" style="background:#8a5cff">❝</span><small>말한 문장</small><b>${said.toLocaleString()}</b></div><div class="hlc"><span class="hli" style="background:#4cc08f">${I.hist}</span><small>공부한 시간</small><b>${tm>=60?Math.floor(tm/60)+'시간 '+(tm%60)+'분':tm+'분'}</b></div></div>
  <div class="hlc wide"><span class="hli" style="background:#e0566e">A</span><small>어휘 및 표현</small><div class="hl3"><div><b>${newN}</b>신규</div><div><b>${doneN}</b>학습 완료</div><div><b>${masN}</b>마스터 완료</div></div></div>
@@ -477,6 +490,7 @@ function backTarget(){
  if(!ACC)return null;
  if(sub)return{el:$('#view'),go:()=>{sub=null;render();scrollTo(0,0)},stay:true};
  if(route==='set')return{el:$('#view'),go:()=>{location.hash='me'},stay:true};
+ if(route==='fr')return{el:$('#view'),go:()=>{location.hash='me'},stay:true};
  return null;
 }
 function goBack(){const t=backTarget();if(t)t.go();return !!t}
@@ -519,15 +533,135 @@ ACT.lesson=b=>openLesson(b.dataset.id);
 function openLesson(id){
  const L=LESS[id];if(!L)return;curL=L;closeSheet();
  const r=S.les[id]||{a:[0,0,0,0]};const a=r.a||[0,0,0,0];const n=L.words.length;
- const A=L.al?[['오늘의 수업',Math.round(L.al.it.length*.6)+'분','var(--yel)',I.play,'글자 카드 '+L.al.it.length+'개 + 듣고 고르기'],['따라 말하기',Math.round(L.al.it.length*.4)+'분','var(--red)',I.mic,'예시 단어 소리 내어 말하기'],['듣고 받아쓰기','4분','var(--pur)',I.apply,'오늘 배운 단어를 듣고 철자 쓰기'],['실전 대화','5분','#7c6cf2',I.chat,hasAI()?'AI와 이름·단어 철자 말하기':'철자 표현 따라 말하기']]:[['오늘의 수업',Math.round(n*.9)+'분','var(--yel)',I.play,'새 단어 '+n+'개 익히고 바로 퀴즈'],['스피킹 연습',Math.round(n*.6)+'분','var(--red)',I.mic,'예문 듣고 따라 말하기'],['상황별 응용 연습',Math.round(n*.7)+'분','var(--pur)',I.apply,'빈칸 채우기 · 문장 만들기'],['실전 대화','5분','#7c6cf2',I.chat,hasAI()?'AI 튜터와 이번 단어로 대화':'따라 말하기 대화 (AI 연결 시 자유 대화)']];
+ const A0=L.al?[['오늘의 수업',Math.round(L.al.it.length*.6)+'분','var(--yel)',I.play,'글자 카드 '+L.al.it.length+'개 + 듣고 고르기'],['따라 말하기',Math.round(L.al.it.length*.4)+'분','var(--red)',I.mic,'예시 단어 소리 내어 말하기'],['듣고 받아쓰기','4분','var(--pur)',I.apply,'오늘 배운 단어를 듣고 철자 쓰기'],['실전 대화','5분','#7c6cf2',I.chat,hasAI()?'AI와 이름·단어 철자 말하기':'철자 표현 따라 말하기']]:[['오늘의 수업',Math.round(n*.9)+'분','var(--yel)',I.play,'새 단어 '+n+'개 익히고 바로 퀴즈'],['스피킹 연습',Math.round(n*.6)+'분','var(--red)',I.mic,'예문 듣고 따라 말하기'],['상황별 응용 연습',Math.round(n*.7)+'분','var(--pur)',I.apply,'빈칸 채우기 · 문장 만들기'],['실전 대화','5분','#7c6cf2',I.chat,hasAI()?'AI 튜터와 이번 단어로 대화':'따라 말하기 대화 (AI 연결 시 자유 대화)']];
+ const A=L.test?[['듣고 고르기','3분','var(--yel)',I.spk,(L.chk?'지난 4일 단어':'5일 동안 배운 소리')+' 10개 듣고 고르기'],['짝 맞추기','3분','var(--red)',I.apply,'한국어 ↔ 독일어 15쌍 맞추기']]
+  :L.ph?[['소리 카드','5분','var(--yel)',I.play,'단어를 누르면 발음 · 따라 말하기'],['짝 맞추기','3분','var(--red)',I.apply,'한국어 ↔ 독일어 칸 맞추기']]:A0.slice(0,2);
+ const X=L.ph||L.test?[]:A0.slice(2).map((x,k)=>[...x,k+2]);
+ const tr=L.test&&r.a&&r.a[0]&&r.a[1]&&!r.pass?`<div class="card" style="text-align:center;display:grid;gap:8px"><b>지난 점검 ${r.sc}% — ${PASS}% 이상이면 통과예요</b><button class="btn" data-act="lbo">보충 수업 하고 다시 점검하기</button></div>`:'';
+ const wl=L.ph?(L.test?'':phTable(L.ph.g)):L.al?`<div class="algrid">${L.al.it.map(x=>`<button class="alc" data-act="say" data-t="${esc(x[1]||x[3])}"><b>${esc(x[0])}</b><small>${esc(x[2])}</small></button>`).join('')}</div>`:L.words.map(wRow).join('');
  $('#lsn').innerHTML=`<div class="lhd"><button class="ib" data-act="lclose" aria-label="뒤로">${I.back}</button><span class="sm mu" style="font-weight:800">${L.lv} · 레슨 ${L.day}/${LORDER[L.lv].length}</span><button class="ib" data-act="unitw" data-ci="${L.ci}" aria-label="유닛 단어">${I.book}</button></div>
  <div class="lbody">
- <div class="lhero"><span class="bg1"></span><span class="bg2"></span>${avatar(L.unit.tu,'ava')}<small>유닛 ${L.unit.no} · DAY ${L.no}</small><h1>${esc(L.ks.exk)}</h1><div class="de row" style="justify-content:center;gap:6px">${esc(L.ks.ex)} ${spkBtn(L.ks.ex)}</div></div>
- <div class="sm mu" style="font-weight:800;margin-top:6px">4개의 수업 활동</div>
- <div class="acts">${A.map(([t,m,c,ic,d],i)=>`<button class="act" data-act="lact" data-i="${i}"><span class="ic" style="background:${c}">${ic}</span><span><b>${t}</b><small>${m} · ${d}</small></span><span class="ok${a[i]?' on':''}">${I.check}</span></button>`).join('')}</div>
+ <div class="lhero"><span class="bg1"></span><span class="bg2"></span>${avatar(L.unit.tu,'ava')}<small>${L.unit.lab||'유닛 '+L.unit.no} · DAY ${L.no}</small><h1>${esc(L.ks.exk)}</h1><div class="de row" style="justify-content:center;gap:6px">${esc(L.ks.ex)} ${spkBtn(L.ks.ex)}</div></div>
+ <div class="sm mu" style="font-weight:800;margin-top:6px">오늘의 활동 2개${L.test?` · ${PASS}% 이상이면 다음 단계로`:''}</div>
+ <div class="acts">${A.map(([t,m,c,ic,d],i)=>`<button class="act" data-act="lact" data-i="${i}"><span class="ic" style="background:${c}">${ic}</span><span><b>${t}</b><small>${m} · ${d}</small></span><span class="ok${a[i]?' on':''}">${I.check}</span></button>`).join('')}</div>${tr}
+ ${X.length?`<div class="sm mu" style="font-weight:800;margin-top:4px">더 연습하고 싶다면 (선택)</div><div class="acts">${X.map(([t,m,c,ic,d,i])=>`<button class="act" data-act="lact" data-i="${i}" style="opacity:.85"><span class="ic" style="background:${c}">${ic}</span><span><b>${t}</b><small>${m} · ${d}</small></span><span class="ok${a[i]?' on':''}">${I.check}</span></button>`).join('')}</div>`:''}
  ${r.st?`<div class="row" style="justify-content:center"><span class="starsbig" style="font-size:28px">${[1,2,3].map(k=>`<i class="${k<=r.st?'on':''}">★</i>`).join('')}</span></div>`:''}
- <div class="sec" style="margin-top:6px"><h2 style="font-size:17px;margin-bottom:6px">${L.al?'이번 레슨 글자':'이번 레슨 단어'}</h2><div class="wlist">${L.al?`<div class="algrid">${L.al.it.map(x=>`<button class="alc" data-act="say" data-t="${esc(x[1]||x[3])}"><b>${esc(x[0])}</b><small>${esc(x[2])}</small></button>`).join('')}</div>`:L.words.map(wRow).join('')}</div></div>
+ ${wl?`<div class="sec" style="margin-top:6px"><h2 style="font-size:17px;margin-bottom:6px">${L.al?'이번 레슨 글자':L.ph?'이번 레슨 소리':L.chk?'점검할 단어':'이번 레슨 단어'}</h2><div class="wlist">${wl}</div></div>`:''}
  </div>`;
  $('#lsn').classList.add('on');$('#lsn').scrollTop=0;document.body.style.overflow='hidden';
 }
 ACT.lclose=()=>{$('#lsn').classList.remove('on');document.body.style.overflow='';curL=null;render()};
+
+/* ---------- 친구 · 함께 하는 챌린지 ---------- */
+const PRESET=[['🦊','#ffb36b'],['🐻','#c9a27a'],['🐼','#cfd8e3'],['🐯','#ffcf5c'],['🐰','#ffc4d6'],['🐸','#9be37b'],['🐧','#9ec5ff'],['🦁','#ffd35c'],['🐨','#c3c9d6'],['🐵','#e0b48a'],['🐙','#ff9eb0'],['🦄','#d7b8ff']];
+const AVC=['#ff8a65','#ffb020','#4cc08f','#3b82f6','#8b5cf6','#ec4899','#14b8a6','#f97316'];
+function avatarH(photo,name,sz){
+ sz=sz||44;const st=`width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.46)}px`;
+ if(photo&&photo.startsWith('data:image/'))return `<span class="av" style="${st}"><img src="${photo}" alt=""></span>`;
+ const m=String(photo||'').match(/^p:(\d+)$/);if(m&&PRESET[+m[1]]){const [e,bg]=PRESET[+m[1]];return `<span class="av" style="${st};background:${bg}">${e}</span>`}
+ const n=String(name||'?');let h=0;for(const ch of n)h=(h*31+ch.codePointAt(0))>>>0;
+ return `<span class="av" style="${st};background:${AVC[h%AVC.length]};color:#fff;font-weight:900">${esc(n.slice(0,1).toUpperCase())}</span>`;
+}
+let FR=null,FRT=0,FRBUSY=null,FRERR=0;
+const myPhoto=()=>{try{return localStorage.getItem('los.photo.'+(ACC&&ACC.key))||''}catch(e){return ''}};
+function setMyPhoto(p){try{localStorage.setItem('los.photo.'+ACC.key,p||'')}catch(e){}if(FR&&FR.me)FR.me.photo=p}
+function loadFR(force){
+ if(!ACC||!ACC.srv||!hasAI())return Promise.resolve(null);
+ if(!force&&FR&&Date.now()-FRT<45000)return Promise.resolve(FR);
+ if(FRBUSY)return FRBUSY;
+ FRBUSY=api('friends',{}).then(j=>{FR=j;FRT=Date.now();if(j.me)setMyPhoto(j.me.photo);return j}).catch(e=>{FRERR=Date.now();return FR}).finally(()=>{FRBUSY=null});
+ return FRBUSY;
+}
+function frRefresh(force){if(!force&&!FR&&FRERR&&Date.now()-FRERR<20000)return;loadFR(force).then(()=>{if(['fr','chal','me'].includes(route))render()})}
+/* 사진 고르기: 가운데를 정사각형으로 잘라 192px로 줄여요 */
+function pickPhoto(){
+ const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
+ inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;
+  try{const url=URL.createObjectURL(f);const img=new Image();img.src=url;await img.decode();
+   const s=Math.min(img.naturalWidth,img.naturalHeight),cv=document.createElement('canvas');cv.width=cv.height=192;
+   cv.getContext('2d').drawImage(img,(img.naturalWidth-s)/2,(img.naturalHeight-s)/2,s,s,0,0,192,192);URL.revokeObjectURL(url);
+   await savePhoto(cv.toDataURL('image/jpeg',.82));
+  }catch(e){toast('사진을 불러오지 못했어요')}};
+ inp.click();
+}
+async function savePhoto(p){
+ closeSheet();setMyPhoto(p);render();
+ if(ACC.srv&&hasAI()){try{await api('photo',{photo:p});toast(p?'프로필 사진을 바꿨어요':'사진을 지웠어요')}catch(e){toast('저장하지 못했어요: '+e.message)}}
+}
+ACT.photo=()=>{openSheet(`<b style="font-size:20px">프로필 사진</b>
+ <div style="display:grid;gap:10px;margin-top:14px"><button class="btn big" data-act="photopick">📷 앨범에서 고르기</button>
+ <div class="sm mu" style="margin-top:6px">또는 캐릭터 고르기</div><div class="pgrid">${PRESET.map(([e,bg],i)=>`<button data-act="photopre" data-i="${i}" style="background:${bg}" aria-label="캐릭터 ${i+1}">${e}</button>`).join('')}</div>
+ ${myPhoto()?`<button class="btn ghost" data-act="photodel">사진 지우기</button>`:''}</div>`)};
+ACT.photopick=()=>{closeSheet();pickPhoto()};
+ACT.photopre=b=>savePhoto('p:'+b.dataset.i);
+ACT.photodel=()=>savePhoto('');
+ACT.gofr=()=>{location.hash='fr'};
+
+const weekXP=p=>(p.week||[]).reduce((a,x)=>a+x.xp,0),weekM=p=>(p.week||[]).reduce((a,x)=>a+x.m,0);
+function vFriends(){
+ if(!ACC.srv||!hasAI())return `<div class="wrap"><div class="empty">친구 기능은 서버 계정에서만 쓸 수 있어요.</div></div>`;
+ if(!FR){if(FRERR&&Date.now()-FRERR<20000)return `<div class="wrap"><div class="empty">친구 정보를 불러오지 못했어요.<br><button class="btn sm" style="margin-top:12px" data-act="frretry">다시 시도</button></div></div>`;frRefresh();return `<div class="wrap"><div class="empty">친구 정보를 불러오는 중…</div></div>`}
+ if(sub)return vCompare(sub);
+ const me=FR.me,fs=FR.friends||[],ins=FR.inReq||[],outs=FR.outReq||[];
+ const relBtn=u=>u.rel==='self'?'<span class="pill">나</span>':u.rel==='friend'?'<span class="pill ok">친구</span>':u.rel==='sent'?'<span class="pill">요청 보냄</span>':u.rel==='got'?`<button class="btn sm" data-act="facc" data-n="${esc(u.nick)}" data-y="1">수락</button>`:`<button class="btn sm" data-act="freq" data-t="${esc(u.tag)}">친구 요청</button>`;
+ return `<div class="wrap frw">
+ <div class="myid"><div class="row" style="gap:14px">${avatarH(me.photo,me.name,56)}<div style="flex:1;min-width:0"><small>내 아이디</small><b id="mytag">${esc(me.tag)}</b></div><button class="btn sm ghost" data-act="cptag">복사</button></div><p class="xs" style="margin:10px 0 0;opacity:.85">친구에게 이 아이디를 알려 주세요. 검색창에 그대로 넣으면 찾을 수 있어요.</p></div>
+ <form class="frsearch" id="frsf"><input class="inp" id="frq" placeholder="친구 아이디 (예: 민지#2)" autocomplete="off" autocapitalize="off" enterkeyhint="search"><button class="btn">검색</button></form>
+ <div id="frres">${FR._found===undefined?'':FR._found?`<div class="frow card">${avatarH(FR._found.photo,FR._found.name,48)}<div class="fi"><b>${esc(FR._found.tag)}</b><span class="sm mu">🔥 ${FR._found.streak}일 연속 · ${esc(FR._found.lv)}</span></div>${relBtn(FR._found)}</div>`:`<div class="empty sm">그 아이디를 찾을 수 없어요. 닉네임과 # 뒤 번호를 확인해 주세요.</div>`}</div>
+ ${ins.length?`<div class="sec"><h2>받은 친구 요청 <span class="cnt">${ins.length}</span></h2>${ins.map(u=>`<div class="frow card">${avatarH(u.photo,u.name,48)}<div class="fi"><b>${esc(u.tag)}</b><span class="sm mu">🔥 ${u.streak}일 연속</span></div><button class="btn sm" data-act="facc" data-n="${esc(u.nick)}" data-y="1">수락</button><button class="btn sm ghost" data-act="facc" data-n="${esc(u.nick)}" data-y="">거절</button></div>`).join('')}</div>`:''}
+ <div class="sec"><h2>친구 ${fs.length}명</h2>${fs.length?`<div class="frlist">${fs.sort((a,b)=>weekXP(b)-weekXP(a)).map((u,i)=>`<button class="frow" data-act="fropen" data-n="${esc(u.nick)}">${avatarH(u.photo,u.name,48)}<div class="fi"><b>${esc(u.name)}</b><span class="xs mu">${esc(u.tag)}</span></div><div class="fst"><span class="fire">🔥 ${u.streak}</span><span class="xs mu">이번 주 ${weekXP(u)} XP</span></div><span class="mu">›</span></button>`).join('')}</div>`:`<div class="empty sm">아직 친구가 없어요. 위에서 친구 아이디를 검색해 보세요!</div>`}</div>
+ ${outs.length?`<div class="sec"><h2 class="mu" style="font-size:15px">보낸 요청</h2>${outs.map(u=>`<div class="frow">${avatarH(u.photo,u.name,36)}<div class="fi"><b class="sm">${esc(u.tag)}</b><span class="xs mu">수락을 기다리는 중</span></div><button class="chip" data-act="fdel" data-n="${esc(u.nick)}">취소</button></div>`).join('')}</div>`:''}
+ </div>`;
+}
+function vCompare(nick){
+ const me=FR.me,f=(FR.friends||[]).find(u=>u.nick===nick);
+ if(!f){sub=null;return vFriends()}
+ const days=['월','화','수','목','금','토','일'],mx=Math.max(1,...me.week.map(x=>x.xp),...f.week.map(x=>x.xp));
+ const rows=[['🔥 연속 학습',me.streak,f.streak,'일'],['⚡ 오늘 XP',me.today.xp,f.today.xp,''],['🏆 이번 주 XP',weekXP(me),weekXP(f),''],['⏱ 이번 주 학습',weekM(me),weekM(f),'분'],['📚 배운 단어',me.total.n,f.total.n,'개'],['✅ 완료 레슨',me.total.l,f.total.l,'개']];
+ const win=weekXP(me)===weekXP(f)?0:weekXP(me)>weekXP(f)?1:2;
+ return `<div class="wrap frw">
+ <div class="vs card"><div class="vsp">${avatarH(me.photo,me.name,64)}<b>나</b>${win===1?'<span class="crown">👑</span>':''}</div><div class="vsx">VS</div><div class="vsp">${avatarH(f.photo,f.name,64)}<b>${esc(f.name)}</b>${win===2?'<span class="crown">👑</span>':''}</div></div>
+ <div class="card"><b>이번 주 XP</b><div class="lgd" style="margin:8px 0"><span><i style="background:var(--pri)"></i>나</span><span><i style="background:#ff9f43"></i>${esc(f.name)}</span></div>
+ <div class="wkc">${days.map((d,i)=>`<div class="wkd"><div class="wkb"><i style="height:${me.week[i].xp/mx*100}%;background:var(--pri)" title="${me.week[i].xp}"></i><i style="height:${f.week[i].xp/mx*100}%;background:#ff9f43" title="${f.week[i].xp}"></i></div><small>${d}</small></div>`).join('')}</div></div>
+ <div class="card cmpt">${rows.map(([t,a,b,u])=>`<div><span class="${a>b?'w':''}">${a.toLocaleString()}${u}</span><small>${t}</small><span class="${b>a?'w':''}">${b.toLocaleString()}${u}</span></div>`).join('')}</div>
+ <button class="btn big" data-act="chnew" data-n="${esc(f.nick)}">🏆 ${esc(f.name)}님과 챌린지 하기</button>
+ <button class="btn ghost" data-act="fdel" data-n="${esc(f.nick)}" data-c="1">친구 삭제</button></div>`;
+}
+document.addEventListener('submit',async e=>{if(e.target.id!=='frsf')return;e.preventDefault();const q=$('#frq').value.trim();if(!q)return;
+ try{const j=await api('find',{tag:q});FR._found=j.user||null}catch(err){toast(err.message);return}render();const i=$('#frq');if(i)i.value=q});
+ACT.cptag=()=>{const t=FR&&FR.me&&FR.me.tag;if(!t)return;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('아이디를 복사했어요: '+t),()=>toast(t))};
+ACT.freq=async b=>{b.disabled=true;try{const j=await api('freq',{tag:b.dataset.t});toast(j.rel==='friend'?'친구가 됐어요! 🎉':'친구 요청을 보냈어요');if(FR._found)FR._found.rel=j.rel;await loadFR(true);render()}catch(e){toast(e.message);b.disabled=false}};
+ACT.facc=async b=>{b.disabled=true;try{await api('facc',{nick:b.dataset.n,yes:!!b.dataset.y});toast(b.dataset.y?'친구가 됐어요! 🎉':'요청을 거절했어요');FR._found=undefined;await loadFR(true);render()}catch(e){toast(e.message);b.disabled=false}};
+ACT.fdel=b=>{const go=async()=>{try{await api('fdel',{nick:b.dataset.n});sub=null;await loadFR(true);render()}catch(e){toast(e.message)}};if(b.dataset.c)confirmBox('친구를 삭제할까요?',go);else go()};
+ACT.fropen=b=>{sub=b.dataset.n;render();scrollTo(0,0)};
+
+/* 챌린지 탭: 친구와 함께 */
+const CHT={m:['⏱','학습 시간','분'],n:['📚','배운 단어','개'],d:['📅','매일 공부','일'],xp:['⚡','XP','XP']};
+function chalFriendsH(){
+ if(!ACC.srv||!hasAI())return '';
+ if(!FR){if(FRERR&&Date.now()-FRERR<20000)return '';frRefresh();return `<div class="sec"><h2>친구와 함께</h2><div class="empty sm">불러오는 중…</div></div>`}
+ const cs=FR.chals||[],inv=cs.filter(c=>c.mine==='inv'),on=cs.filter(c=>c.mine==='in'&&c.state!=='done'),done=cs.filter(c=>c.mine==='in'&&c.state==='done').slice(0,3);
+ const card=c=>{const [ic,nm,u]=CHT[c.type]||CHT.m,ins=c.rows.filter(r=>r.st==='in'),mx=Math.max(1,...ins.map(r=>r.score));
+  return `<div class="chc card${c.state==='done'?' done':''}"><div class="chh"><span class="chi">${ic}</span><div style="flex:1"><b>${c.days}일 ${nm} 챌린지</b><div class="xs mu">${c.state==='done'?'끝났어요 · '+c.end.slice(5).replace('-','/'):c.dayNo+'일째 / '+c.days+'일 · '+c.end.slice(5).replace('-','/')+' 까지'}</div></div>${c.state!=='done'?`<button class="chip" data-act="chleave" data-id="${c.id}">나가기</button>`:''}</div>
+  <div class="lb">${c.rows.map((r,i)=>`<div class="lbr${r.nick===FR.me.nick?' me':''}${r.st!=='in'?' wait':''}"><span class="rk r${i+1}">${r.st!=='in'?'…':c.state==='done'&&i===0?'👑':i+1}</span>${avatarH(r.photo,r.name,36)}<div class="lbn"><b>${r.nick===FR.me.nick?'나':esc(r.name)}</b>${r.st==='in'?`<div class="lbbar"><i style="width:${r.score/mx*100}%"></i></div>`:'<span class="xs mu">초대 수락 대기 중</span>'}</div><b class="lbs">${r.st==='in'?r.score.toLocaleString()+'<small>'+u+'</small>':''}</b></div>`).join('')}</div></div>`};
+ return `<div class="sec"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">친구와 함께</h2>${(FR.friends||[]).length?`<button class="btn sm" data-act="chnew">+ 새 챌린지</button>`:''}</div>
+ ${inv.map(c=>{const [ic,nm]=CHT[c.type]||CHT.m;return `<div class="chinv card"><span class="chi">${ic}</span><div style="flex:1"><b>${esc(c.owner)}님의 초대</b><div class="sm mu">${c.days}일 ${nm} 챌린지</div></div><button class="btn sm" data-act="chacc" data-id="${c.id}" data-y="1">참가</button><button class="chip" data-act="chacc" data-id="${c.id}" data-y="">거절</button></div>`}).join('')}
+ ${on.map(card).join('')}
+ ${!(FR.friends||[]).length?`<div class="card frcta"><span style="font-size:40px">👥</span><div style="flex:1"><b>친구와 같이 공부해요</b><div class="sm mu">친구를 추가하면 학습량을 비교하고 함께 챌린지를 할 수 있어요</div></div><button class="btn sm" data-act="gofr">친구 추가</button></div>`:!on.length&&!inv.length?`<div class="empty sm">진행 중인 챌린지가 없어요. 친구와 새 챌린지를 시작해 보세요!</div>`:''}
+ ${done.length?`<details class="chdone"><summary class="sm mu">지난 챌린지 ${done.length}개</summary>${done.map(card).join('')}</details>`:''}</div>`;
+}
+let CHN={type:'m',days:7,sel:[]};
+ACT.chnew=b=>{const fs=(FR&&FR.friends)||[];if(!fs.length){location.hash='fr';return}CHN={type:'m',days:7,sel:b&&b.dataset&&b.dataset.n?[b.dataset.n]:[]};chnSheet()};
+function chnSheet(){const fs=FR.friends||[];openSheet(`<b style="font-size:20px">새 챌린지</b>
+ <div class="sm mu" style="margin:14px 0 8px">함께할 친구 (최대 10명)</div><div class="chsel">${fs.map(u=>`<button class="${CHN.sel.includes(u.nick)?'on':''}" data-act="chsel" data-n="${esc(u.nick)}">${avatarH(u.photo,u.name,44)}<span>${esc(u.name)}</span></button>`).join('')}</div>
+ <div class="sm mu" style="margin:16px 0 8px">무엇으로 겨룰까요?</div><div class="seg">${Object.entries(CHT).map(([k,[ic,nm]])=>`<button class="${CHN.type===k?'on':''}" data-act="chtype" data-v="${k}">${ic} ${nm}</button>`).join('')}</div>
+ <div class="sm mu" style="margin:16px 0 8px">기간</div><div class="seg">${[3,7,14].map(d=>`<button class="${CHN.days===d?'on':''}" data-act="chdays" data-v="${d}">${d}일</button>`).join('')}</div>
+ <button class="btn big" style="margin-top:20px;width:100%" data-act="chmake" ${CHN.sel.length?'':'disabled'}>챌린지 시작하기</button>`)}
+ACT.chsel=b=>{const n=b.dataset.n,i=CHN.sel.indexOf(n);if(i>=0)CHN.sel.splice(i,1);else if(CHN.sel.length<10)CHN.sel.push(n);chnSheet()};
+ACT.chtype=b=>{CHN.type=b.dataset.v;chnSheet()};
+ACT.chdays=b=>{CHN.days=+b.dataset.v;chnSheet()};
+ACT.chmake=async b=>{b.disabled=true;try{await api('chnew',{type:CHN.type,days:CHN.days,members:CHN.sel});closeSheet();toast('챌린지를 시작했어요! 친구가 수락하면 함께 겨뤄요 🏆');await loadFR(true);sub=null;location.hash='chal';render()}catch(e){toast(e.message);b.disabled=false}};
+ACT.chacc=async b=>{b.disabled=true;try{await api('chacc',{id:b.dataset.id,yes:!!b.dataset.y});toast(b.dataset.y?'챌린지에 참가했어요! 🔥':'초대를 거절했어요');await loadFR(true);render()}catch(e){toast(e.message);b.disabled=false}};
+ACT.chleave=b=>confirmBox('이 챌린지에서 나갈까요?',async()=>{try{await api('chleave',{id:b.dataset.id});await loadFR(true);render()}catch(e){toast(e.message)}});
+
+ACT.frretry=()=>{FRERR=0;frRefresh(true);render()};

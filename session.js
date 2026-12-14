@@ -40,6 +40,7 @@ function drawQ(){
  clearT();stopRec();
  if(SE.i>=SE.q.length)return summary();
  const it=SE.q[SE.i],o=it.o;SE.cur=it;SE.locked=false;
+ if(it.k==='pcard')return drawPcard(it);if(it.k==='match')return drawMatch(it);if(it.k==='lpick')return drawLpick(it);
  const miss=o.id?SE.miss[o.id]||0:0;
  const tag=miss?`<span class="pill" style="background:color-mix(in srgb,var(--bad) 14%,var(--bg));color:var(--bad)">다시 · ${miss}번 틀림</span>`:`<span class="pill">${o.ci!=null&&CH[o.ci]?CH[o.ci].lv+' · '+TY[o.t]:esc(it.tag||'')}</span>`;
  if(it.k==='intro'){
@@ -149,18 +150,25 @@ function summary(){
  const d=dayRec();const nc=['rep','say','l1','l3','gram','listen','mp'].includes(SE.kind);d.n+=nc?0:SE.ans;d.c+=nc?0:SE.ok;d.m+=mins;d.s=(d.s||0)+SE.spoken;
  const acc=allIds.length?Math.round([...SE.first].length/allIds.length*100):100;
  const L=SE.meta.L;
+ if(L&&SE.meta.bo){
+  const r=S.les[L.id]=S.les[L.id]||{};r.a=[0,0,0,0];r.t=[];r.mi=[];r.bo=(r.bo||0)+1;save();
+  $('#ses').innerHTML=`${close}<div class="sbody"><div class="sin sum"><div style="font-size:48px">💪</div><h2 style="font-size:25px">보충 수업 완료!</h2><p class="mu" style="margin:0">이제 다시 점검해 볼까요? 80% 이상이면 다음 단계로 넘어가요.</p><button class="btn big" data-act="lnext" data-i="0">다시 점검하기</button><button class="btn big ghost" data-act="sclose">레슨으로</button></div></div>`;
+  return;
+ }
  if(L){
   const r=S.les[L.id]=S.les[L.id]||{a:[0,0,0,0]};r.a=r.a||[0,0,0,0];
   const ai=SE.meta.act;const wasDone=lesDone(L);r.a[ai]=1;
-  if(ai===0)r.c0=acc;if(ai===2)r.c2=acc;if(ai===1)r.sp=(r.sp||0)+SE.spoken;
+  if(ai===0)r.c0=acc;if(ai===2)r.c2=acc;if(ai===1){r.sp=(r.sp||0)+SE.spoken;if(L.ph)r.c1=acc}
+  if(L.test){r.t=r.t||[];r.t[ai]=acc;r.mi=[...new Set([...(r.mi||[]),...Object.keys(SE.miss)])];
+   if(r.a[0]&&r.a[1]){r.sc=Math.round(((r.t[0]??0)+(r.t[1]??0))/2);if(r.sc>=PASS)r.pass=1;else if(!r.pass){save();return testFail(L,r)}}}
   const nowDone=lesDone(L);
-  if(nowDone){const avg=((r.c0??100)+(r.c2??100))/2;r.st=Math.max(r.st||0,avg>=90?3:avg>=70?2:1)}
+  if(nowDone){const avg=L.test?r.sc:L.ph?(r.c1??100):((r.c0??100)+(r.c2??r.c0??100))/2;r.st=Math.max(r.st||0,avg>=90?3:avg>=70?2:1)}
   if(nowDone&&!wasDone)d.l=(d.l||0)+1;
   save();
   if(nowDone&&!wasDone)return lessonDone(L,r);
-  const names=['오늘의 수업','스피킹 연습','상황별 응용 연습','실전 대화'];const nx=r.a.findIndex(x=>!x);
-  $('#ses').innerHTML=`${close}<div class="sbody"><div class="sin sum"><div style="font-size:48px">${['📘','🎙️','🧩','💬'][ai]}</div><h2 style="font-size:25px">${names[ai]} 완료!</h2>
-  <div class="kv">${ai===1||ai===3?`<div><b>${SE.good}/${SE.q.length}</b><span class="sm mu">통과한 문장</span></div><div><b>${SE.spoken}</b><span class="sm mu">말한 단어</span></div>`:`<div><b>${ids.length}</b><span class="sm mu">단어</span></div><div><b>${acc}%</b><span class="sm mu">한 번에 정답</span></div>`}<div><b>${mins}분</b><span class="sm mu">학습 시간</span></div></div>
+  const names=actNames(L);const nx=r.a.slice(0,2).findIndex(x=>!x);
+  $('#ses').innerHTML=`${close}<div class="sbody"><div class="sin sum"><div style="font-size:48px">${L.ph||L.test?['🔊','🧩','🔁'][ai]||'✅':['📘','🎙️','🧩','💬'][ai]}</div><h2 style="font-size:25px">${names[ai]} 완료!</h2>
+  <div class="kv">${L.ph&&!L.test&&ai===0?`<div><b>${SE.q.length}</b><span class="sm mu">소리 카드</span></div><div><b>${SE.first.size}</b><span class="sm mu">한 번에 따라 말함</span></div>`:ai===1&&(L.ph||L.chk)?`<div><b>${allIds.length}</b><span class="sm mu">짝 맞춘 단어</span></div><div><b>${acc}%</b><span class="sm mu">한 번에 정답</span></div>`:ai===1||ai===3?`<div><b>${SE.good}/${SE.q.length}</b><span class="sm mu">통과한 문장</span></div><div><b>${SE.spoken}</b><span class="sm mu">말한 단어</span></div>`:`<div><b>${ids.length}</b><span class="sm mu">단어</span></div><div><b>${acc}%</b><span class="sm mu">한 번에 정답</span></div>`}<div><b>${mins}분</b><span class="sm mu">학습 시간</span></div></div>
   ${nx>=0?`<button class="btn big" data-act="lnext" data-i="${nx}">다음: ${names[nx]}</button>`:''}<button class="btn big ghost" data-act="sclose">레슨으로</button></div></div>`;
   return;
  }
@@ -174,12 +182,13 @@ function summary(){
  <button class="btn big" data-act="sclose">완료</button></div></div>`;
 }
 function lessonDone(L,r){
- const spoken=r.sp||0,tot=L.al?L.al.it.length:L.words.length;
- const good=Math.round(tot*((r.c0??100)+(r.c2??100))/200);
+ const spoken=r.sp||0,tot=L.al?L.al.it.length:L.ph&&!L.test?phRows(L).rows.length:L.words.length||phRows(L).rows.length;
+ if(L.test){$('#ses').innerHTML=`<div class="shd"><button class="x" data-act="sclose">✕</button></div><div class="sbody"><div class="sin sum"><div style="font-size:52px">🏅</div><h1 style="font-size:30px;line-height:1.2">점검 통과!</h1><div class="starsbig">${[1,2,3].map(k=>`<i class="${k<=r.st?'on':''}">★</i>`).join('')}</div><div class="bigv">${r.sc}%</div><p class="mu" style="margin:0">${PASS}% 이상이라 다음 단계로 넘어가요. ${streak()}일 연속 학습 중!</p><button class="btn big" data-act="lnextles">다음 레슨</button><button class="btn big ghost" data-act="sclose">레슨으로</button></div></div>`;try{say('Super gemacht!')}catch(e){}return}
+ const good=Math.round(tot*(L.ph?(r.c1??100)/100:((r.c0??100)+(r.c2??100))/200));
  $('#ses').innerHTML=`<div class="shd"><button class="x" data-act="sclose">✕</button></div><div class="sbody"><div class="sin sum">
  <h1 style="font-size:34px;line-height:1.15">레슨<br>완료</h1><div class="starsbig">${[1,2,3].map(k=>`<i class="${k<=r.st?'on':''}">★</i>`).join('')}</div>
  <div class="row" style="justify-content:center;gap:34px"><div><b style="font-size:30px">${good}/${tot}</b><div class="xs mu">훌륭한 답변</div></div><div><b style="font-size:30px">${spoken}</b><div class="xs mu">말한 단어</div></div></div>
- <p class="mu" style="margin:0">${esc(L.title)} ${L.al?'글자':'단어'} ${tot}개를 익혔어요. ${streak()}일 연속 학습 중!</p>
+ <p class="mu" style="margin:0">${esc(L.title)} ${L.al?'글자':L.ph?'소리':'단어'} ${tot}개를 익혔어요. ${streak()}일 연속 학습 중!</p>
  <button class="btn big" data-act="lnextles">다음 레슨</button><button class="btn big ghost" data-act="sclose">레슨으로</button></div></div>`;
  try{say(r.st===3?'Ausgezeichnet!':'Gut gemacht!')}catch(e){}
 }
@@ -190,6 +199,7 @@ ACT.lnext=b=>{const L=SE&&SE.meta.L;$('#ses').classList.remove('on');SE=null;sta
 ACT.lnextles=()=>{const L=SE&&SE.meta.L;$('#ses').classList.remove('on');SE=null;const n=LORDER[L.lv][LORDER[L.lv].indexOf(L)+1];if(n){openLesson(n.id)}else{ACT.lclose();toast('코스의 마지막 레슨이에요!')}};
 function startAct(L,i){
  if(!L)return;const ws=L.words;
+ if(L.ph||L.chk)return startPh(L,i);
  if(L.al){
   const X=L.al.it,disp0=X.map(x=>x[0]);
   if(i===0){const items=[];for(let k=0;k<X.length;k+=3){const g=X.slice(k,k+3);g.forEach(x=>items.push({o:{id:'ai'+L.k+x[0]},k:'aintro',x}));shuf(g).forEach(x=>items.push({o:{id:'ap'+L.k+x[0]},k:'apick',x,opts:shuf([x[0],...shuf(disp0.filter(d=>d!==x[0])).slice(0,2)])}))}openSes('l0',items,{L,act:0})}
@@ -200,6 +210,7 @@ function startAct(L,i){
  }
  if(i===0){
   const items=[];for(let k=0;k<ws.length;k+=2){const g=ws.slice(k,k+2);g.forEach(o=>items.push({o,k:'intro'}));g.forEach((o,j)=>items.push(o.c&&(k/2+j)%2===0?{o,k:'blank3'}:{o,k:'mc',dir:(k/2+j)%2?'k2d':'d2k'}))}
+  items.push(...matchItems(shuf(ws.slice()).map(wPair)));
   openSes('l0',items,{L,act:0});
  }else if(i===1){
   openSes('l1',ws.map(o=>({o:{id:'r'+o.id,de:o.ex,ko:o.exk},k:'rep'})),{L,act:1});
@@ -217,6 +228,122 @@ function startAct(L,i){
 function markAct3(L,turns,spoken){
  const r=S.les[L.id]=S.les[L.id]||{a:[0,0,0,0]};r.a=r.a||[0,0,0,0];r.a[3]=1;r.sp=(r.sp||0)+spoken;save();
 }
+
+/* ---------- 발음 코스 · 짝 맞추기 · 5일 점검 ---------- */
+const actNames=L=>L.test?['듣고 고르기','짝 맞추기']:L.ph?['소리 카드','짝 맞추기']:L.al?['오늘의 수업','따라 말하기','듣고 받아쓰기','실전 대화']:['오늘의 수업','스피킹 연습','상황별 응용 연습','실전 대화'];
+const phId=w=>'ph:'+w;
+function phRows(L){
+ const P=window.LOS_PH,days=L.test?(L.ph?L.ph.test.map(k=>P.DAYS[k]):[]):L.ph?[L.ph]:[];const rows=[],xs=[];
+ days.forEach(d=>(d.g||[]).forEach(gk=>{const g=P.grp(gk);g.r.forEach(r=>rows.push({gk,g,r}));g.x.forEach(x=>xs.push({gk,g,x}))}));
+ return{rows,xs};
+}
+function uniqPairs(list){const seen=new Set(),out=[];for(const p of list){if(seen.has(p.id))continue;seen.add(p.id);out.push(p)}return out}
+/* 5쌍씩 한 판 — 마지막 판이 3쌍보다 적으면 앞 단어로 채워요 */
+function matchItems(pairs,size){
+ size=size||5;const out=[];
+ for(let k=0;k<pairs.length;k+=size){let g=pairs.slice(k,k+size);if(g.length<3&&pairs.length>=3)g=uniqPairs([...g,...pairs.slice(0,k)].slice(0,3));out.push({o:{id:'m'+k},k:'match',pairs:g})}
+ return out;
+}
+const wPair=o=>({id:o.id,de:disp(o),ko:o.ko,sd:disp(o)});
+const phPair=([de,ko])=>({id:phId(de),de,ko,sd:de});
+function startPh(L,i){
+ if(L.chk){
+  const ws=shuf(L.words.slice());
+  if(i===0){const pool=ws.slice(0,10);openSes('l0',pool.map(o=>{const de=disp(o);const opts=shuf([de,...distract(o,'w',2).map(disp)]);return{o:{id:o.id},k:'lpick',de,sd:de,ko:o.ko,opts}}),{L,act:0})}
+  else openSes('l1',matchItems(shuf(ws).slice(0,15).map(wPair)),{L,act:1});
+  return;
+ }
+ const {rows,xs}=phRows(L);
+ if(L.test){
+  const all=uniqPairs(shuf([...rows.map(x=>phPair([x.r[1],x.r[3]])),...xs.map(x=>phPair(x.x))]));
+  if(i===0){const pick=all.slice(0,10);openSes('l0',pick.map(p=>{const others=shuf(all.filter(q=>q.id!==p.id)).slice(0,2).map(q=>q.de);return{o:{id:p.id},k:'lpick',de:p.de,sd:p.de,ko:p.ko,opts:shuf([p.de,...others])}}),{L,act:0})}
+  else openSes('l1',matchItems(all.slice(10,25).length>=5?all.slice(10,25):all.slice(0,15)),{L,act:1});
+  return;
+ }
+ if(i===0)openSes('l0',rows.map(x=>({o:{id:phId(x.r[1])},k:'pcard',g:x.g,r:x.r,day:L.title})),{L,act:0});
+ else{const pr=uniqPairs([...rows.map(x=>phPair([x.r[1],x.r[3]])),...shuf(xs).map(x=>phPair(x.x))]).slice(0,15);openSes('l1',matchItems(shuf(pr)),{L,act:1})}
+}
+/* 점검 80% 미만 — 보충 수업 */
+function testFail(L,r){
+ const n=(r.mi||[]).length;
+ $('#ses').innerHTML=`<div class="shd"><button class="x" data-act="sclose">✕</button></div><div class="sbody"><div class="sin sum"><div style="font-size:48px">📚</div><h2 style="font-size:25px">조금만 더 연습해요</h2><div class="bigv">${r.sc}%</div><p class="mu" style="margin:0">${PASS}% 이상이면 다음 단계로 넘어가요. 헷갈린 ${n?n+'개 ':''}단어를 보충 수업으로 다시 익히고 재점검해요.</p><button class="btn big" data-act="lbo">보충 수업 시작</button><button class="btn big ghost" data-act="sclose">나중에 하기</button></div></div>`;
+}
+ACT.lbo=()=>{const L=(SE&&SE.meta.L)||curL;if(SE){$('#ses').classList.remove('on');SE=null}startBo(L)};
+function startBo(L){
+ if(!L)return;const r=S.les[L.id]||{};const mi=new Set(r.mi||[]);
+ if(L.chk){
+  let ws=L.words.filter(o=>mi.has(o.id));if(ws.length<5)ws=uniqPairs([...ws,...shuf(L.words.filter(o=>!mi.has(o.id)))].map(o=>({...o}))).slice(0,5).map(x=>WID[x.id]);
+  const items=[];ws.forEach(o=>{items.push({o,k:'intro'});items.push({o,k:'mc',dir:'d2k'})});items.push(...matchItems(shuf(ws).map(wPair)));
+  openSes('l0',items,{L,act:0,bo:1});return;
+ }
+ const {rows,xs}=phRows(L);
+ const hit=rows.filter(x=>mi.has(phId(x.r[1]))||x.g.x.some(w=>mi.has(phId(w[0]))));
+ const use=(hit.length?hit:shuf(rows)).slice(0,8);
+ const items=use.map(x=>({o:{id:phId(x.r[1])+':b'},k:'pcard',g:x.g,r:x.r,day:'보충'}));
+ const pr=uniqPairs([...use.map(x=>phPair([x.r[1],x.r[3]])),...xs.filter(x=>use.some(u=>u.g===x.g)).map(x=>phPair(x.x))]).slice(0,10);
+ items.push(...matchItems(shuf(pr)));
+ openSes('l0',items,{L,act:0,bo:1});
+}
+function phHi(r){const w=r[1],key=r[2],i=r[4]==='last'?w.lastIndexOf(key):w.indexOf(key);if(i<0)return esc(w);return `<span class="g">${esc(w.slice(0,i))}</span><b>${esc(key)}</b><span class="g">${esc(w.slice(i+key.length))}</span>`}
+function drawPcard(it){
+ const {g,r}=it;
+ shell(`<div class="fbt">소리 카드${it.day?' · '+esc(it.day):''}</div>
+ <div class="phw"><div class="phbar"><i></i><i></i><i class="o"></i></div>
+ <div class="phrow"><div class="phl"><span class="phck">☑</span><b>${esc(r[0])}</b></div><button class="phword" data-act="say" data-t="${esc(r[1])}" aria-label="${esc(r[1])} 발음 듣기">${phHi(r)}</button></div>
+ <div class="phnote"><b>발음기호 ${esc(g.ipa)}</b><span>${esc(g.tip)}</span></div></div>
+ <div class="phko"><b>${esc(r[1])}</b> = ${esc(r[3])}<br><span class="xs mu">단어를 누르면 원어민 발음이 나와요</span></div>
+ ${g.x.length?`<div class="phx"><span class="xs mu">같은 소리 단어</span>${g.x.map(x=>`<button class="chip" data-act="say" data-t="${esc(x[0])}">${esc(x[0])} <small class="mu">${esc(x[1])}</small></button>`).join('')}</div>`:''}
+ ${STT_OK?`<button class="mic-big" data-act="phmic" id="phmic" aria-label="말하기">${I.mic}</button><div class="sm mu" style="text-align:center" id="phst">듣고 “${esc(r[1])}”를 따라 말해 보세요</div><div class="heard" id="heard" hidden></div>`:''}`,
+ `<button class="btn big${STT_OK?' ghost':''}" data-act="next" id="nextb">${STT_OK?'건너뛰기':'다음'}</button>`);
+ SE.seen.add(it.o.id);say(r[1]);
+}
+ACT.phmic=b=>{
+ if(REC){REC.stop();return}
+ const it=SE&&SE.cur;if(!it||it.k!=='pcard'||it.done)return;const w=it.r[1],h=$('#heard'),st=$('#phst');
+ h.hidden=false;h.textContent='…';b.classList.add('on');st.textContent='듣고 있어요…';
+ REC=listen({onPart:t=>{h.textContent=t},onEnd:t=>{REC=null;b.classList.remove('on');if(!t){st.textContent='잘 안 들렸어요. 다시 눌러 말해 보세요';h.hidden=true;return}
+  const m=matchScore(w,t),ok=m.pct>=70||norm(t).split(' ').includes(norm(w));it.tries=(it.tries||0)+1;SE.spoken+=1;
+  h.innerHTML=`${ok?'<span class="hit">':''}${esc(t)}${ok?'</span>':''}`;chime(ok);
+  if(ok){it.done=true;if(it.tries===1)SE.first.add(it.o.id);st.innerHTML='<span style="color:var(--ok)">✓ 좋아요!</span>';setTimeout(()=>{if(SE&&SE.cur===it){SE.i++;drawQ()}},1000)}
+  else{st.textContent=it.tries>=2?'괜찮아요! 다시 듣고 말하거나 건너뛰기를 눌러요':'조금 달라요. 다시 눌러 말해 보세요';say(w)}
+ },onErr:m=>{st.textContent=m;b.classList.remove('on')}});
+ if(!REC){b.classList.remove('on');st.textContent='음성 인식을 시작할 수 없어요'}
+};
+function drawMatch(it){
+ if(!it.Lk){it.Lk=shuf(it.pairs.map(p=>p.id));it.Rd=shuf(it.pairs.map(p=>p.id));it.ok=new Set();it.bad={};it.sel={}}
+ const P=id=>it.pairs.find(p=>p.id===id);
+ const cell=(id,side)=>{const p=P(id),done=it.ok.has(id);return `<button class="mcard${side==='d'?' de':''}${done?' done':''}" data-act="mpick" data-s="${side}" data-id="${esc(id)}" ${done?'disabled':''} lang="${side==='d'?'de':'ko'}">${esc(side==='k'?p.ko:p.de)}</button>`};
+ shell(`<h2 class="mttl">의미가 일치하도록 짝을 지으세요</h2><div class="mgrid">${it.Lk.map((id,j)=>cell(id,'k')+cell(it.Rd[j],'d')).join('')}</div><div class="xs mu" style="text-align:center;margin-top:14px">독일어 칸을 누르면 발음이 나와요</div>`);
+}
+ACT.mpick=b=>{
+ const it=SE&&SE.cur;if(!it||it.k!=='match'||b.disabled)return;const s=b.dataset.s,id=b.dataset.id;
+ if(s==='d'){const p=it.pairs.find(p=>p.id===id);if(p)speakNow(p.sd||p.de)}
+ $$(`.mcard[data-s="${s}"]`).forEach(x=>x.classList.remove('sel'));
+ if(it.sel[s]===id){it.sel[s]=null;return}
+ it.sel[s]=id;b.classList.add('sel');
+ const k=it.sel.k,d=it.sel.d;if(!k||!d)return;
+ const bk=$(`.mcard[data-s="k"][data-id="${CSS.escape(k)}"]`),bd=$(`.mcard[data-s="d"][data-id="${CSS.escape(d)}"]`);it.sel={};
+ if(k===d){
+  it.ok.add(k);SE.seen.add(k);if(!it.bad[k])SE.first.add(k);chime(true);
+  [bk,bd].forEach(x=>{x.classList.remove('sel');x.classList.add('ok');x.disabled=true;setTimeout(()=>{x.classList.remove('ok');x.classList.add('done')},450)});
+  if(it.ok.size===it.pairs.length){SE.ans++;setTimeout(()=>{if(SE&&SE.cur===it){SE.i++;drawQ()}},750)}
+ }else{
+  chime(false);[k,d].forEach(x=>{it.bad[x]=1;SE.miss[x]=(SE.miss[x]||0)+1});
+  [bk,bd].forEach(x=>{x.classList.remove('sel');x.classList.add('no');setTimeout(()=>x.classList.remove('no'),520)});
+ }
+};
+function drawLpick(it){
+ shell(`<div class="fbt">듣고 고르기</div><div class="fbc"><div class="fbs"><div class="lsn"><button class="lbig" data-act="say" data-t="${esc(it.sd)}" aria-label="다시 듣기">${I.spk}</button></div></div><div class="fbk"><span class="mu">들린 단어를 골라 주세요</span></div></div><div class="fbo">${it.opts.map(x=>`<button class="fopt" data-act="lpk" data-v="${esc(x)}" lang="de">${esc(x)}</button>`).join('')}</div><div id="fb"></div>`);
+ say(it.sd);
+}
+ACT.lpk=b=>{
+ const it=SE&&SE.cur;if(!it||it.k!=='lpick'||SE.locked)return;SE.locked=true;const ok=b.dataset.v===it.de,id=it.o.id;
+ $$('.fopt').forEach(x=>{if(x.dataset.v===it.de)x.classList.add('ok');else if(x===b)x.classList.add('no');x.disabled=true});
+ chime(ok);SE.seen.add(id);SE.ans++;
+ $('#fb').innerHTML=`<div class="fb ${ok?'ok':'no'}"><h3>${ok?'정답이에요!':'아쉬워요! 조금 뒤에 다시 나와요'}</h3><div class="ans">${esc(it.de)} ${spkBtn(it.sd)}</div><div class="mu">${esc(it.ko)}</div></div>`;
+ if(ok){if(!SE.miss[id])SE.first.add(id);setTimeout(()=>{if(SE&&SE.cur===it){SE.i++;drawQ()}},900)}
+ else{SE.miss[id]=(SE.miss[id]||0)+1;SE.q.splice(Math.min(SE.i+3,SE.q.length),0,{...it,opts:shuf(it.opts.slice())});setFoot()}
+};
 
 /* ---------- builders ---------- */
 function startDaily(){const pl=plan(S.set.n);const items=shuf([...pl.rev,...pl.nw]).map(mkItem);if(!items.length){toast('오늘 할 카드가 없어요');return}openSes('word',items)}
