@@ -45,7 +45,7 @@ blank:sv('<path d="M3 7h18M3 12h5M14 12h7M3 17h18"/><path d="M9 12h4" stroke-das
 art:sv('<circle cx="6" cy="12" r="3"/><circle cx="12" cy="12" r="3"/><circle cx="18" cy="12" r="3"/>'),
 order:sv('<rect x="3" y="4" width="7" height="6" rx="2"/><rect x="14" y="4" width="7" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/>'),
 redo:sv('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
-bot:'<svg viewBox="0 0 48 48"><path d="M8 12a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v16a6 6 0 0 1-6 6H22l-9 7v-7h-1a4 4 0 0 1-4-4z" fill="#2f55ff"/><circle cx="18.5" cy="20" r="3.2" fill="#fff"/><circle cx="29.5" cy="20" r="3.2" fill="#fff"/><path d="M19 27q5 3.5 10 0" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="24" cy="4" r="2.5" fill="#ffc23d"/></svg>'
+bot:'<svg viewBox="0 0 48 48"><path d="M24 6V3" stroke="#ffb020" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="3" r="2.6" fill="#ffc23d"/><path d="M7 14a7 7 0 0 1 7-7h20a7 7 0 0 1 7 7v13a7 7 0 0 1-7 7H22l-9 7v-7h-1a5 5 0 0 1-5-5z" fill="#2f55ff"/><rect x="12" y="12" width="24" height="15" rx="7.5" fill="#fff"/><ellipse cx="19.5" cy="18.5" rx="2.2" ry="2.8" fill="#16206b"/><ellipse cx="28.5" cy="18.5" rx="2.2" ry="2.8" fill="#16206b"/><ellipse cx="15.5" cy="23" rx="1.8" ry="1.2" fill="#ff8a65"/><ellipse cx="32.5" cy="23" rx="1.8" ry="1.2" fill="#ff8a65"/><path d="M21 22.5q3 2.6 6 0" stroke="#16206b" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>'
 };
 
 /* ---------- tutor avatars (original illustrations) ---------- */

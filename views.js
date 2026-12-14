@@ -41,14 +41,14 @@ const LIC=[I.chat,I.book,I.mic,I.apply];
 function vCourse(){
  const lv=S.set.lv,Ls=LORDER[lv],cur=curLesson(lv),dn=Ls.filter(lesDone).length;
  if(!Ls.length)return '<div class="empty">레슨을 준비 중이에요.</div>';
- const open=popId?LESS[popId]:cur;
+ const open=popId==='none'?null:popId?LESS[popId]:cur;
  let path='';
  for(const u of UNITS[lv]){
   path+=`<div class="udiv" data-u="${u.ci}"><span>유닛 ${u.no}<b>${esc(CH[u.ci].ko)}</b></span></div>`;
   u.ls.forEach((L,i)=>{
    const d=lesDone(L),isCur=L===cur,r=S.les[L.id];
-   path+=`<div class="nrow" style="transform:translateX(${OFF[i%OFF.length]}px)">${isCur?`<div class="nbub">${esc(L.title)}</div>`:''}<button class="cnode${d?' done':isCur?' cur':' todo'}" id="n-${L.id.replace('.','-')}" data-act="nodepop" data-id="${L.id}" aria-label="${esc(L.title)}">${d?I.check:LIC[i%LIC.length]}</button>${!isCur?`<span class="nlab">${esc(L.title)}${d&&r&&r.st?' '+'★'.repeat(r.st):''}</span>`:''}</div>`;
-   if(L===open)path+=popCard(L);
+   path+=`<div class="nrow k${i%LIC.length}" style="transform:translateX(${OFF[i%OFF.length]}px)">${isCur?`<div class="nbub">${esc(L.title)}</div>`:''}<button class="cnode${d?' done':isCur?' cur':' todo'}" id="n-${L.id.replace('.','-')}" data-act="nodepop" data-id="${L.id}" aria-label="${esc(L.title)}">${d?I.check:LIC[i%LIC.length]}</button>${!isCur?`<span class="nlab">${esc(L.title)}${d&&r&&r.st?' '+'★'.repeat(r.st):''}</span>`:''}</div>`;
+   if(L===open)path+=popCard(L,OFF[i%OFF.length]);
   });
  }
  const u0=cur.unit;
@@ -58,13 +58,21 @@ function vCourse(){
  <div class="path">${path}</div>
  <p class="xs mu" style="text-align:center">${lv} ${COURSES[lv].n} · ${Ls.length}개 레슨 중 ${dn}개 완료</p></div>`;
 }
-function popCard(L){
+function popCard(L,ox){
  const r=S.les[L.id]||{a:[0,0,0,0]};const a=r.a||[0,0,0,0];const d=lesDone(L);
- return `<div class="pop2"><button class="pmore" data-act="lesson" data-id="${L.id}" aria-label="레슨 자세히">•••</button><div class="ks">${esc(L.ks.ex)}</div><div class="kk">${esc(L.ks.exk)}</div><div class="pact">${['수업','스피킹','응용','대화'].map((t,i)=>`<span class="${a[i]?'on':''}">${a[i]?'✓ ':''}${t}</span>`).join('')}</div>
+ return `<div class="pop2" style="--ax:calc(50% + ${ox||0}px)"><button class="pmore" data-act="lesson" data-id="${L.id}" aria-label="레슨 자세히">•••</button><div class="ks">${esc(L.ks.ex)}</div><div class="kk">${esc(L.ks.exk)}</div><div class="pact">${['수업','스피킹','응용','대화'].map((t,i)=>`<span class="${a[i]?'on':''}">${a[i]?'✓ ':''}${t}</span>`).join('')}</div>
  <button class="go" data-act="lesson" data-id="${L.id}">${d?'복습하기':a.some(Boolean)?'이어서 하기':'시작하기'}</button></div>`;
 }
-ACT.nodepop=b=>{popId=popId===b.dataset.id?null:b.dataset.id;const y=scrollY;render();scrollTo(0,y)};
+ACT.nodepop=b=>{const cur=curLesson(),id=b.dataset.id,openNow=popId==='none'?null:(popId||cur.id);popId=openNow===id?'none':id;const y=scrollY;render();scrollTo(0,y);if(popId!=='none')requestAnimationFrame(popIntoView)};
+/* 말풍선이 탭바·떠 있는 버튼에 가리지 않게 스크롤 */
+function popIntoView(){const p=$('.pop2');if(!p)return;const r=p.getBoundingClientRect(),lim=innerHeight-(window.innerWidth<900?190:40);if(r.bottom>lim)scrollBy({top:r.bottom-lim,behavior:'smooth'});else if(r.top<90)scrollBy({top:r.top-90,behavior:'smooth'})}
+/* 말풍선 바깥(여백)을 누르면 닫기 */
+document.addEventListener('click',e=>{if(route!=='home'||!$('.pop2'))return;if(e.target.closest('.pop2,.cnode,#sheet,#lsn,#ses,#chat,#voice,#tabs,#fab,#calfab,#top,.cprog,.onb'))return;popId='none';const y=scrollY;render();scrollTo(0,y)});
+/* 말풍선 버튼이 떠 있는 버튼(달력·AI)과 겹치면 그 버튼들을 잠시 숨겨요 */
+let fabRaf=0;function fabCheck(){fabRaf=0;const g=$('.pop2 .go'),fs=[$('#fab'),$('#calfab')];let hit=false;if(g&&route==='home'){const r=g.getBoundingClientRect();for(const f of fs){if(!f||f.hidden)continue;const q=f.getBoundingClientRect();if(r.bottom>q.top-6&&r.top<q.bottom+6&&r.right>q.left&&r.left<q.right)hit=true}}document.body.classList.toggle('fabhide',hit)}
+addEventListener('scroll',()=>{if(!fabRaf)fabRaf=requestAnimationFrame(fabCheck)},{passive:true});addEventListener('resize',()=>fabCheck());
 function afterCourse(){
+ requestAnimationFrame(()=>requestAnimationFrame(fabCheck));
  const cur=curLesson();const el=document.getElementById('n-'+cur.id.replace('.','-'));
  if(el&&!scrolledCur){scrolledCur=true;requestAnimationFrame(()=>el.scrollIntoView({block:'center'}))}
  if(!('IntersectionObserver' in window))return;
@@ -443,8 +451,50 @@ ACT.word=b=>wordSheet(b.dataset.id);
 ACT.star=b=>{const id=b.dataset.id;const p=P(id)||{b:0,d:dayNo(),w:0,s:0,st:0};p.st=p.st?0:1;setP(id,p);save();if($('#sheet').classList.contains('on')&&$('#shc [data-act=askw]'))wordSheet(id);$$(`.star[data-id="${id}"]`).forEach(s=>s.classList.toggle('on',!!p.st));toast(p.st?'별표했어요':'별표를 뺐어요')};
 
 /* ---------- sheet & dialogs ---------- */
-function openSheet(h){$('#shc').innerHTML=h;$('#sheet').classList.add('on')}
-function closeSheet(){$('#sheet').classList.remove('on')}
+function openSheet(h){const c=$('#shc');c.innerHTML='<div class="grab" aria-hidden="true"></div>'+h;c.style.transform='';c.scrollTop=0;$('#sheet').classList.add('on')}
+function closeSheet(){const s=$('#sheet');s.classList.remove('on');$('#shc').style.transform=''}
+/* 시트: 위쪽(손잡이·여백)을 잡고 아래로 끌면 닫혀요. 내용이 맨 위일 때는 어디를 잡아도 돼요 */
+(()=>{const c=$('#shc');let y0=0,x0=0,dy=0,t0=0,drag=false,cand=false;
+ c.addEventListener('touchstart',e=>{const t=e.touches[0];const top=c.getBoundingClientRect().top;cand=(t.clientY-top<64)||c.scrollTop<=0;if(e.target.closest('input,textarea,select,.hscroll,.nrow'))cand=t.clientY-top<64;y0=t.clientY;x0=t.clientX;dy=0;t0=Date.now();drag=false},{passive:true});
+ c.addEventListener('touchmove',e=>{if(!cand)return;const t=e.touches[0],d=t.clientY-y0;if(!drag){if(d>8&&Math.abs(d)>Math.abs(t.clientX-x0)&&(c.scrollTop<=0||y0-c.getBoundingClientRect().top<64)){drag=true;c.style.transition='none'}else if(d<-4){cand=false;return}else return}
+  dy=Math.max(0,d);c.style.transform=`translateY(${dy}px)`;e.preventDefault()},{passive:false});
+ const end=()=>{if(!drag)return;drag=false;const v=dy/Math.max(1,Date.now()-t0);c.style.transition='transform .22s ease';
+  if(dy>110||v>.6){c.style.transform='translateY(100%)';setTimeout(()=>{closeSheet();c.style.transition=''},200)}else{c.style.transform='';setTimeout(()=>c.style.transition='',230)}};
+ c.addEventListener('touchend',end);c.addEventListener('touchcancel',end);
+ /* 마우스(PC)로도 손잡이를 끌어 닫을 수 있어요 */
+ c.addEventListener('mousedown',e=>{if(!e.target.closest('.grab'))return;const top=c.getBoundingClientRect().top;y0=e.clientY;t0=Date.now();dy=0;drag=true;c.style.transition='none';
+  const mv=ev=>{dy=Math.max(0,ev.clientY-y0);c.style.transform=`translateY(${dy}px)`},up=()=>{removeEventListener('mousemove',mv);removeEventListener('mouseup',up);end()};addEventListener('mousemove',mv);addEventListener('mouseup',up)});
+})();
+/* ---------- 뒤로 가기 (왼쪽 가장자리에서 오른쪽으로 밀기) ---------- */
+const vis=id=>{const e=document.getElementById(id);return e&&e.classList.contains('on')};
+function backTarget(){
+ if(vis('sheet'))return{el:null,go:closeSheet};
+ if(vis('voice'))return{el:$('#voice'),go:()=>ACT.voff()};
+ if(vis('chat'))return{el:$('#chat'),go:()=>ACT.cclose()};
+ if(vis('ses'))return{el:$('#ses'),go:()=>ACT.sclose()};
+ if(vis('lsn'))return{el:$('#lsn'),go:()=>ACT.lclose()};
+ const ob=$('#onb');if(ob&&getComputedStyle(ob).display!=='none'){if(OB&&OB.i>0&&!['loading','final'].includes(OBSTEPS[OB.i]))return{el:ob,go:()=>{OB.i--;obDraw()},stay:true};return null}
+ if(!ACC)return null;
+ if(sub)return{el:$('#view'),go:()=>{sub=null;render();scrollTo(0,0)},stay:true};
+ if(route==='set')return{el:$('#view'),go:()=>{location.hash='me'},stay:true};
+ return null;
+}
+function goBack(){const t=backTarget();if(t)t.go();return !!t}
+(()=>{let sx=0,sy=0,tg=null,on=false,dx=0,t0=0;const EDGE=28;
+ addEventListener('touchstart',e=>{const t=e.touches[0];tg=null;on=false;if(t.clientX>EDGE||e.touches.length>1)return;tg=backTarget();sx=t.clientX;sy=t.clientY;dx=0;t0=Date.now()},{passive:true});
+ addEventListener('touchmove',e=>{if(!tg)return;const t=e.touches[0],x=t.clientX-sx,y=t.clientY-sy;
+  if(!on){if(x>10&&Math.abs(x)>Math.abs(y)*1.3){on=true;if(tg.el){tg.el.style.transition='none';tg.el.style.boxShadow='-8px 0 24px rgba(0,0,0,.12)'}}else if(Math.abs(y)>12){tg=null;return}else return}
+  dx=Math.max(0,x);if(tg.el)tg.el.style.transform=`translateX(${dx}px)`;e.preventDefault()},{passive:false});
+ const end=()=>{if(!tg||!on){tg=null;return}const el=tg.el,v=dx/Math.max(1,Date.now()-t0),ok=dx>innerWidth*.33||v>.55;const T=tg;tg=null;on=false;
+  if(!el){if(ok)T.go();return}
+  el.style.transition='transform .2s ease';
+  if(ok){el.style.transform=`translateX(${innerWidth}px)`;setTimeout(()=>{T.go();el.style.transition='none';el.style.transform='';el.style.boxShadow='';if(T.stay){el.style.opacity='0';requestAnimationFrame(()=>{el.style.transition='opacity .15s';el.style.opacity='';setTimeout(()=>el.style.transition='',160)})}},190)}
+  else{el.style.transform='';setTimeout(()=>{el.style.transition='';el.style.boxShadow=''},210)}};
+ addEventListener('touchend',end);addEventListener('touchcancel',end);
+ /* PC: 마우스 뒤로 버튼·Alt+← 도 같은 동작 */
+ addEventListener('keydown',e=>{if(e.altKey&&e.key==='ArrowLeft'&&goBack())e.preventDefault();if(e.key==='Escape'&&vis('sheet'))closeSheet()});
+ addEventListener('mouseup',e=>{if(e.button===3&&goBack())e.preventDefault()});
+})();
 ACT.close=closeSheet;
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 function confirmBox(msg,yes){openSheet(`<div style="display:grid;gap:16px"><b style="font-size:19px">${esc(msg)}</b><div class="row"><button class="btn" id="cyes">네</button><button class="btn ghost" data-act="close">아니요</button></div></div>`);$('#cyes').onclick=()=>{closeSheet();yes()}}
