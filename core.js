@@ -193,6 +193,21 @@ function buildLessons(){
  for(const lv of Object.keys(UNITS))UNITS[lv].forEach(u=>u.ls.forEach((L,i)=>L.no=i+1));
 }
 const PASS=80;
+/* 오늘의 새 단어: 지금 레슨부터 3개 레슨 안의 단어를 사전 중요도(★) 높은 순으로 먼저 */
+function newWords(n){
+ const out=[],seen=new Set(),ls=LORDER[S.set.lv]||[],i=Math.max(0,ls.indexOf(curLesson()));
+ const add=o=>{if(!learned(o)&&!seen.has(o.id)){seen.add(o.id);out.push(o)}return out.length>=n};
+ const near=[].concat(...ls.slice(i,i+3).map(L=>L.words));near.sort((a,b)=>(b.s||0)-(a.s||0));
+ for(const o of near)if(add(o))return out;
+ for(const L of ls.slice(i+3))for(const o of L.words)if(add(o))return out;
+ return out;
+}
+function plan(n){const d=due();const nw=newWords(n);let r=Math.min(d.length,nw.length?Math.ceil(n*.6):n);let k=Math.min(nw.length,n-r);if(r+k<n)r=Math.min(d.length,n-k);return{rev:d.slice(0,r),nw:nw.slice(0,k)}}
+/* 단어장 5800 — 필요할 때만 불러와요 */
+let DW=[],DWID={},DWP=null;
+const DLV={3:'A2',2:'B1',1:'B2'};
+function loadDict(){if(DW.length)return Promise.resolve(DW);if(DWP)return DWP;
+ DWP=fetch('dict.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{DW=j.w.map(r=>({id:r[0],a:r[1]||null,w:r[2],ko:r[3],s:r[4],t:r[5],lv:DLV[r[4]],dict:1,ex:'',exk:'',en:'',nt:[],ci:null}));DW.forEach(o=>DWID[o.id]=o);return DW}).catch(e=>{DWP=null;throw e});return DWP}
 
 /* ---------- state (계정별) ---------- */
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};

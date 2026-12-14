@@ -55,6 +55,7 @@ function vCourse(){
  return `<div class="wrap">
  <div class="cprog"><div class="bar thin" aria-label="코스 진도"><b style="width:${dn/Ls.length*100}%"></b></div>
  <div class="uhd"><div><small id="uno">${u0.lab||'유닛 '+u0.no}</small><b id="uttl">${esc(CH[u0.ci].ko)}</b></div><button class="ubook" id="ubook" data-act="unitw" data-ci="${u0.ci}" aria-label="유닛 단어">${I.book}</button></div></div>
+ <button class="dsban" data-act="dstoday"><span>💬 오늘의 독한문장</span><b lang="de">${esc(DS[dsToday()][0])}</b></button>
  <div class="path">${path}</div>
  <p class="xs mu" style="text-align:center">${lv} ${COURSES[lv].n} · ${Ls.length}개 레슨 중 ${dn}개 완료</p></div>`;
 }
@@ -214,9 +215,9 @@ function vPrac(){
  const goal={voc:[d.n||0,S.set.n,'하루 목표',`${S.set.n}개`],gram:[d.g||0,S.set.gn,'하루 목표',`${S.set.gn}개`],expr:[0,0,'',''],talk:[d.t||0,5,'오늘 대화',`${d.t||0}문장`],listen:[d.ss||0,10,'오늘 들은 문장',`${d.ss||0}개`]}[pmode];
  const big={voc:['어휘 학습','pstart'],gram:['문법 학습','gstart'],expr:['표현 학습','estart'],talk:['실전 회화 학습','ctalk'],listen:['리스닝 학습','lstart']}[pmode];
  const menus={
-  voc:[['❤️','내가 좋아하는 문장','likes'],['❌','오답노트','wrong'],['⏳','내가 학습한 어휘','learned'],['🔖','내 단어장','stars'],['🧠','AI 질문 답변 모아보기','ai']],
-  gram:[['⏳','내가 학습한 문법','glearn'],['🔁','동사 현재형 변화','verbs'],['🧠','AI 질문 답변 모아보기','ai']],
-  expr:[['⏳','내가 학습한 표현','elearn'],['🗓️','B1 말하기 Teil 1 표현','t1']],
+  voc:[['📕','단어장 5800 (사전 중요도)','d5'],['❤️','내가 좋아하는 문장','likes'],['❌','오답노트','wrong'],['⏳','내가 학습한 어휘','learned'],['🔖','내 단어장','stars'],['🧠','AI 질문 답변 모아보기','ai']],
+  gram:[['⏳','내가 학습한 문법','glearn'],['🔁','동사 현재형 변화','verbs'],['🧱','불규칙동사 144개','irv'],['🧠','AI 질문 답변 모아보기','ai']],
+  expr:[['💬','매일 독한문장 30','ds'],['⏳','내가 학습한 표현','elearn'],['🗓️','B1 말하기 Teil 1 표현','t1']],
   talk:[['⏳','최근 대화 에피소드','hist'],['🎤','B1 말하기 Teil 2 발표','t2'],['🧠','AI 질문 답변 모아보기','ai']],
   listen:[['🔤','알파벳 발음 연습','alpha'],['👂','발음 구분 연습','mp'],['🎙️','따라 말하기','repsav']]
  }[pmode];
@@ -254,7 +255,7 @@ ACT.ctalk=()=>{location.hash='talk'};
 const backBtn=`<button class="chip" data-act="xback">← 연습</button>`;
 function vPracSub(){
  const k=sub.k;
- if(k==='verbs')return vVerbs();if(k==='t1')return vT1();if(k==='t2')return vT2(sub.i);
+ if(k==='verbs')return vVerbs();if(k==='irv')return vIrv();if(k==='ds')return vDs();if(k==='d5')return vD5();if(k==='t1')return vT1();if(k==='t2')return vT2(sub.i);
  if(k==='gdict')return vGdict();
  if(k==='dict')return `<div class="wrap" style="padding-top:8px">${backBtn}<h1 class="subh">단어 사전</h1><input class="inp" id="wq" type="search" placeholder="🔎 ${W.length.toLocaleString()}개 단어 검색 (독일어 · 한국어 · 영어)" value="${esc(wq.q)}" autocapitalize="off" autocorrect="off" spellcheck="false"><div id="wres">${wResults()}</div></div>`;
  const T={likes:'내가 좋아하는 문장',wrong:'오답노트',learned:'내가 학습한 어휘',stars:'내 단어장',ai:'AI 질문 답변 모아보기',glearn:'내가 학습한 문법',elearn:'내가 학습한 표현',hist:'최근 대화 에피소드'}[k];
@@ -409,6 +410,32 @@ ACT.export=()=>{const blob=new Blob([JSON.stringify(syncBody())],{type:'applicat
 ACT.reset=()=>confirmBox('학습 기록을 모두 지울까요? 되돌릴 수 없어요.',()=>{const keep={set:S.set,prof:S.prof,notes:{myscen:S.notes.myscen||[]}};S={...blank(),...keep};S.resetAt=Date.now();S.set.ts=Date.now();save();render();toast('초기화했어요')});
 ACT.unsave=b=>{S.saved=S.saved.filter(x=>x.id!==b.dataset.id);save();render()};
 
+function vIrv(){
+ const q=(sub.q||'').trim(),qn=norm(q);const L=IRV.filter(v=>!q||norm(v[0]).includes(qn)||v[6].includes(q));
+ const mk=f=>`${f}`;
+ return `<div class="wrap" style="padding-top:8px">${backBtn}<h1 class="subh">불규칙동사 144개</h1><p class="mu" style="margin-top:-6px">부정형 → 과거 → 과거분사, 그리고 haben/sein을 함께 외워요.</p>
+ <div class="row"><button class="btn big" style="flex:1" data-act="irvgo">랜덤 8개 퀴즈</button><button class="btn big ghost" style="flex:1" data-act="irvgo" data-s="1">sein 동사만</button></div>
+ <input class="inp" id="irvq" type="search" placeholder="🔎 동사 · 뜻 검색" value="${esc(q)}" style="margin-top:12px" autocapitalize="off">
+ <div class="irvl" id="irvl">${irvList(L)}</div></div>`;
+}
+function irvList(L){return L.map(v=>`<div class="irvr"><button class="spk" data-act="say" data-t="${esc(v[0]+', '+v[1]+', '+(v[3]==='S'?'ist ':'hat ')+v[2])}" aria-label="듣기">${I.spk}</button><div><b lang="de">${esc(v[0])}</b> · ${esc(v[1])} · <span class="${v[3]==='H'?'':'irvs'}">${v[3]==='S'?'ist':v[3]==='H/S'?'hat/ist':'hat'}</span> ${esc(v[2])}<div class="xs mu">${esc(v[6])} · er ${esc(v[4])}</div></div></div>`).join('')||'<div class="empty">찾는 동사가 없어요.</div>'}
+document.addEventListener('input',e=>{if(e.target.id==='irvq'){sub.q=e.target.value;const q=sub.q.trim(),qn=norm(q);$('#irvl').innerHTML=irvList(IRV.filter(v=>!q||norm(v[0]).includes(qn)||v[6].includes(q)))}});
+ACT.irvgo=b=>startIrv(b.dataset.s?IRV.filter(v=>v[3]!=='H'):null);
+function vDs(){
+ const t=dsToday();
+ return `<div class="wrap" style="padding-top:8px">${backBtn}<h1 class="subh">매일 독한문장 30</h1><p class="mu" style="margin-top:-6px">하루 한 문장씩 — 오늘은 #${t+1}이에요. 듣고 따라 말한 뒤 짝 맞추기로 확인해요.</p>
+ <div class="row"><button class="btn big" style="flex:1" data-act="dsgo" data-i="${t}">오늘부터 5문장</button><button class="btn big ghost" style="flex:1" data-act="dsall">30문장 짝 맞추기</button></div>
+ <div class="mlist" style="margin-top:12px">${DS.map((d,i)=>`<div class="dsr${i===t?' on':''}"><span class="dsn">${i+1}</span><div style="flex:1"><b lang="de">${esc(d[0])}</b><div class="sm mu">${esc(d[1])}</div></div>${spkBtn(d[0])}<button class="chip" data-act="dsgo" data-i="${i}" data-n="1">연습</button></div>`).join('')}</div></div>`;
+}
+function vD5(){
+ if(!DW.length){loadDict().then(()=>{if(sub&&sub.k==='d5')render()}).catch(()=>toast('단어장을 불러오지 못했어요'));return `<div class="wrap" style="padding-top:8px">${backBtn}<div class="empty">단어장 불러오는 중…</div></div>`}
+ const t=dayNo(),dueN=DW.filter(o=>{const p=P(o.id);return p&&p.s>0&&p.d<=t}).length;
+ const deck=st=>{const L=DW.filter(o=>o.s===st),k=L.filter(learned).length;return `<button class="mrow" data-act="d5go" data-s="${st}"><span class="mic2" style="font-size:13px;font-weight:900;color:#f5a623">${'★'.repeat(st)}</span><b>${['','덜 중요한 어휘','중요 어휘','필수 어휘'][st]} · ${DLV[st]} 수준<small class="mu" style="display:block;font-weight:600;font-size:13px">${k.toLocaleString()} / ${L.length.toLocaleString()}개 학습 · 10개씩</small></b><span class="mu">›</span></button>`};
+ return `<div class="wrap" style="padding-top:8px">${backBtn}<h1 class="subh">단어장 5800</h1><p class="mu" style="margin-top:-6px">독한사전의 중요 어휘예요. 코스에 이미 있는 1,720개는 레슨에서 배우고, 여기에는 새 단어 ${DW.length.toLocaleString()}개가 있어요. 카드로 익히고 짝 맞추기로 확인해요.</p>
+ ${dueN?`<button class="btn big" data-act="d5go" data-s="0" style="width:100%">오늘 복습할 사전 단어 ${dueN}개</button>`:''}
+ <div class="mlist" style="margin-top:10px">${deck(3)}${deck(2)}${deck(1)}</div>
+ <p class="xs mu">원본 단어장에 예문이 없어서 단어와 뜻만 있어요. 철자가 이상한 단어를 발견하면 알려 주세요.</p></div>`;
+}
 function vVerbs(){
  const names=Object.keys(VERBS);const v=sub.v||names[0];const f=VERBS[v];
  return `<div class="wrap" style="padding-top:8px"><button class="chip" data-act="xback">← 연습</button>
@@ -455,7 +482,7 @@ function wordSheet(id){
  <div class="row" style="justify-content:space-between"><span class="pill">${c.lv} · ${esc(c.ko)} · ${TY[o.t]}${o.nt.includes('+')?' · 추가 단어':''}</span><button class="chip" data-act="close">닫기</button></div>
  <div class="row" style="flex-wrap:nowrap"><div style="font-size:clamp(28px,7vw,38px);font-weight:900;flex:1;line-height:1.15">${dispH(o)}</div>${spkBtn(disp(o))}</div>
  <div class="mu">[${esc(hangul(disp(o)))}]${o.pl?` · 복수 die ${esc(o.pl)}`:''}${o.f?` · 여성형 die ${esc(o.f)}`:''}${o.nt.filter(x=>x!=='+').length?' · '+esc(o.nt.filter(x=>x!=='+').join(' ')):''}</div>
- <div style="font-size:20px;font-weight:800">${esc(o.ko)}</div><div class="mu">${esc(o.en)}</div>
+ <div style="font-size:20px;font-weight:800">${esc(o.ko)}${o.s?` <span class="mu" style="font-size:14px">사전 중요도 ${'★'.repeat(o.s)}</span>`:''}</div><div class="mu">${esc(o.en)}</div>${IRVM[o.w]?`<div><div class="sm mu" style="font-weight:800;margin-bottom:6px">불규칙동사 변화</div>${irvTable(IRVM[o.w])}</div>`:''}
  <div class="exp" style="background:var(--sf)"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><div style="flex:1"><div style="font-weight:700">${esc(o.ex)}</div><div class="mu sm">${esc(o.exk)}</div></div>${spkBtn(o.ex)}</div></div>
  <div class="sm mu">${stt}</div>
  <div class="row"><button class="btn${p&&p.st?' ghost':''}" data-act="star" data-id="${id}">${p&&p.st?'★ 별표됨':'☆ 별표'}</button><button class="btn ghost" data-act="askw" data-id="${id}">🤖 AI에게 더 묻기</button></div></div>`);
