@@ -431,9 +431,9 @@ function vD5(){
  if(!DW.length){loadDict().then(()=>{if(sub&&sub.k==='d5')render()}).catch(()=>toast('단어장을 불러오지 못했어요'));return `<div class="wrap" style="padding-top:8px">${backBtn}<div class="empty">단어장 불러오는 중…</div></div>`}
  const t=dayNo(),dueN=DW.filter(o=>{const p=P(o.id);return p&&p.s>0&&p.d<=t}).length;
  const deck=st=>{const L=DW.filter(o=>o.s===st),k=L.filter(learned).length;return `<button class="mrow" data-act="d5go" data-s="${st}"><span class="mic2" style="font-size:13px;font-weight:900;color:#f5a623">${'★'.repeat(st)}</span><b>${['','덜 중요한 어휘','중요 어휘','필수 어휘'][st]} · ${DLV[st]} 수준<small class="mu" style="display:block;font-weight:600;font-size:13px">${k.toLocaleString()} / ${L.length.toLocaleString()}개 학습 · 10개씩</small></b><span class="mu">›</span></button>`};
- return `<div class="wrap" style="padding-top:8px">${backBtn}<h1 class="subh">단어장 5800</h1><p class="mu" style="margin-top:-6px">독한사전의 중요 어휘예요. 코스에 이미 있는 1,720개는 레슨에서 배우고, 여기에는 새 단어 ${DW.length.toLocaleString()}개가 있어요. 카드로 익히고 짝 맞추기로 확인해요.</p>
+ return `<div class="wrap" style="padding-top:8px">${backBtn}<h1 class="subh">단어장 5800</h1><p class="mu" style="margin-top:-6px">독한사전의 중요 어휘예요. 예문을 붙인 단어는 차례로 코스 레슨(A2 필수 어휘 · B1 중요 어휘 · B2 심화 어휘 유닛)으로 옮겨 가요. 아직 옮기지 않은 ${DW.length.toLocaleString()}개는 여기서 카드와 짝 맞추기로 미리 익힐 수 있어요.</p>
  ${dueN?`<button class="btn big" data-act="d5go" data-s="0" style="width:100%">오늘 복습할 사전 단어 ${dueN}개</button>`:''}
- <div class="mlist" style="margin-top:10px">${deck(3)}${deck(2)}${deck(1)}</div>
+ <div class="mlist" style="margin-top:10px">${[3,2,1].filter(st=>DW.some(o=>o.s===st)).map(deck).join('')}</div>
  <p class="xs mu">원본 단어장에 예문이 없어서 단어와 뜻만 있어요. 철자가 이상한 단어를 발견하면 알려 주세요.</p></div>`;
 }
 function vVerbs(){
