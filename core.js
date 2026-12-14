@@ -206,7 +206,9 @@ function plan(n){const d=due();const nw=newWords(n);let r=Math.min(d.length,nw.l
 /* 단어장 5800 — 필요할 때만 불러와요 */
 let DW=[],DWID={},DWP=null;
 const DLV={3:'A2',2:'B1',1:'B2'};
-function loadDict(){if(DW.length)return Promise.resolve(DW);if(DWP)return DWP;
+function loadDict(){if(DW.length)return Promise.resolve(DW);
+ const cw=W.filter(o=>o.s>0&&/^d\d/.test(o.id));if(cw.length){DW=cw;cw.forEach(o=>{o.lv=o.lv||(CH[o.ci]&&CH[o.ci].lv)||DLV[o.s];DWID[o.id]=o});return Promise.resolve(DW)}
+ if(DWP)return DWP;
  DWP=fetch('dict.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{DW=j.w.map(r=>({id:r[0],a:r[1]||null,w:r[2],ko:r[3],s:r[4],t:r[5],lv:DLV[r[4]],dict:1,ex:'',exk:'',en:'',nt:[],ci:null}));DW.forEach(o=>DWID[o.id]=o);return DW}).catch(e=>{DWP=null;throw e});return DWP}
 
 /* ---------- state (계정별) ---------- */
